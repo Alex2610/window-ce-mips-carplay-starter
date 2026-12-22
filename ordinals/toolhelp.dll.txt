@@ -1,0 +1,5 @@
+# toolhelp.dll: number<TAB>name, for the functions that include/wince.h declares. Add a line when you need another one
+1	CloseToolhelp32Snapshot
+2	CreateToolhelp32Snapshot
+10	Process32First
+11	Process32Next
