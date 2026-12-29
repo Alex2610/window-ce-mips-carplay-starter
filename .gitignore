@@ -2,3 +2,12 @@ build/
 __pycache__/
 .venv/
 .DS_Store
+# never publish keys or recordings
+*.pem
+*.key
+rsakey.h
+*.h264
+*.mp4
+aa_dump.bin
+aa_report.txt
+chiavetta/

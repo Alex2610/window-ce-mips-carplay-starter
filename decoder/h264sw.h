@@ -1,6 +1,6 @@
 /* Small H.264 decoder in plain C, made for the stream of a Carlinkit CarPlay dongle and a 32 bit MIPS processor. Pictures up to 800 pixels wide.
- * Handles: Constrained Baseline, Main and High without B pictures, CABAC only, frame pictures, 4:2:0, 8 bit, any number of
- * slices in order, short and long term references, 8x8 transform. No scaling lists, no weighted prediction, no CAVLC. */
+ * Handles: Constrained Baseline, Main and High without B pictures, CABAC or CAVLC, frame pictures, 4:2:0, 8 bit, any number of
+ * slices in order, short and long term references, 8x8 transform. No scaling lists, no weighted prediction. */
 #ifndef H264SW_H
 #define H264SW_H
 typedef struct H264 H264;
@@ -16,4 +16,7 @@ const H264Pic *h264_pic(H264 *d);                                /* the finished
 unsigned h264_mended(H264 *d);                                   /* pictures whose end was damaged and taken from the picture before */
 void h264_single(H264 *d);                                       /* every picture is one slice (the ones of a CarPlay dongle are): a slice that ends early is damaged */
 const unsigned *h264_ids(H264 *d);                               /* four numbers per 16x16 block of that picture (y, cb, cr, unused): same number as before = same pixels */
+#define H264_FULL 1
+#define H264_709 2
+int h264_colour(H264 *d);                                        /* what the stream says about its colours: H264_FULL = 0 to 255 instead of 16 to 235, H264_709 = BT.709 instead of BT.601 */
 #endif

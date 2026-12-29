@@ -2,6 +2,7 @@
 #ifndef YUV565_H
 #define YUV565_H
 #include "h264sw.h"
-void y2r_init(void);
+void y2r_init(void);                /* full range colours (CarPlay dongle) */
+void y2r_init_colour(int colour);   /* the ones h264_colour returns (Android Auto) */
 void y2r_block(const H264Pic *p, int bx, int by, void *dst, int dst_stride);   /* dst = top left corner of the whole picture */
 #endif

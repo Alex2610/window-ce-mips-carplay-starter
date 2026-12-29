@@ -11,13 +11,13 @@ int main(int argc, char **argv) {
     fseek(f, 0, SEEK_END); n = ftell(f); rewind(f);
     d = calloc(1, n + 4096); if (!d || fread(d, 1, n, f) != (size_t)n) return 2;
     if (posix_memalign(&mem, 64, h264_need(800, 480))) return 2;
-    h = h264_open(mem, 800, 480); h264_single(h);
+    h = h264_open(mem, 800, 480); if (!getenv("MULTI")) h264_single(h);
     for (i = 0; i <= n; i++) {
         if (i < n && !(i + 3 <= n && !d[i] && !d[i + 1] && d[i + 2] == 1)) continue;              /* between two start codes is one NAL unit */
         if (s >= 0) {
             long e = i; while (e > s && !d[e - 1]) e--;
             r = h264_nal(h, d + s, (int)(e - s));
-            if (r < 0) errs++;
+            if (r < 0) { errs++; if (getenv("DBG")) printf("pic %d err %d len %ld\n", pics, r, e - s); }
             if (r == 1) {
                 const H264Pic *p = h264_pic(h); pics++; sum = picsum(sum, p);
                 if (o) { for (y = 0; y < p->h; y++) fwrite(p->y + y * p->stride, 1, p->w, o); for (y = 0; y < p->h / 2; y++) fwrite(p->u + y * p->cstride, 1, p->w / 2, o); for (y = 0; y < p->h / 2; y++) fwrite(p->v + y * p->cstride, 1, p->w / 2, o); }

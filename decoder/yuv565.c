@@ -22,3 +22,11 @@ void y2r_block(const H264Pic *p, int bx, int by, void *dst, int ds) {
         y0 += 2 * p->stride; u += p->cstride; v += p->cstride; d += 2 * ds;
     }
 }
+/* The same for what h264_colour says. Ordinary videos have a limited range (16 to 235): the brightness is stretched inside the clipping tables, so the
+ * colour differences are made smaller here by the same factor. Screens recorded by a Samsung S25 are limited range BT.709 */
+void y2r_init_colour(int c) {
+    static const int f[2][4] = {{89831, 113538, -22050, -45757}, {100906, 118896, -12001, -29994}}; const int *k = f[c & H264_709 ? 1 : 0]; int i;
+    if (c & H264_FULL) { y2r_init(); return; }
+    for (i = 0; i < 768; i++) { int v = cl((76309 * (i - 256 - 16) + 32768) >> 16); r5[i] = (u16)((v >> 3) << 11); g6[i] = (u16)((v >> 2) << 5); b5[i] = (u16)(v >> 3); }
+    for (i = 0; i < 256; i++) { int d = i - 128; rv[i] = (short)((k[0] * d + 32768) >> 16); bu[i] = (short)((k[1] * d + 32768) >> 16); gu[i] = (short)((k[2] * d) >> 16); gv[i] = (short)((k[3] * d + 32768) >> 16); }
+}

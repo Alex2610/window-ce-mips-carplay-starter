@@ -5,6 +5,7 @@
 #include "h264sw.h"
 #include "h264_tables.h"
 typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; typedef short s16; typedef unsigned int u32; typedef int s32;
+#include "h264_cavlc_tables.h"
 #ifndef H264_COPY
 void *memcpy(void *, const void *, __SIZE_TYPE__); void *memset(void *, int, __SIZE_TYPE__);
 #endif
@@ -61,6 +62,7 @@ struct H264 {
     u8 eb[EBS * 21];                                        /* a reference piece that sticks out of the picture */
     const u8 *h; int hbit, hlen;                            /* header bit reader */
     u32 tick, mended; int single;
+    u8 *tc; int colour, run, vend, ref0;                            /* CAVLC: number of coefficients per 4x4 block (16 luma, 4 cb, 4 cr per macroblock), skipped macroblocks to come (-1 = not read yet), end of the slice in bits, "all references are 0" */
 };
 static const MB mbnone = { .refi = { -2, -2, -2, -2 }, .type = 255, .one = 1 };
 
@@ -335,6 +337,19 @@ NI void mc(H264 *d, const Buf *r, int x, int y, int w, int h, u32 mv, u8 *oy, in
     }
 }
 
+/* ---------------------------------------------------------------- bits */
+static u32 hb(H264 *d) { u32 v = d->hbit < d->hlen * 8 ? d->h[d->hbit >> 3] >> (7 - (d->hbit & 7)) & 1 : 0; d->hbit++; return v; }
+static u32 hu(H264 *d, int n) { u32 v = 0; while (n--) v = v << 1 | hb(d); return v; }
+static u32 hue(H264 *d) { int z = 0; while (!hb(d) && z < 31) z++; return (1u << z) - 1 + hu(d, z); }
+static int hse(H264 *d) { u32 v = hue(d); return v & 1 ? (int)((v + 1) >> 1) : -(int)(v >> 1); }
+/* the same for macroblocks, where it has to be quick. vpk: the next bits at the top of a word, at least 25 of them are right.
+ * It reads up to 4 bytes past the end of the slice (h264sw.h asks for readable memory there), vend is checked after every macroblock */
+IL u32 vpk(const H264 *d) { const u8 *p = d->h + (d->hbit >> 3); return ((u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3]) << (d->hbit & 7); }
+IL u32 vu(H264 *d, int n) { u32 v = vpk(d) >> (32 - n); d->hbit += n; return v; }              /* n = 1 to 25 */
+NI u32 vue(H264 *d) { u32 v = vpk(d); int z = v ? __builtin_clz(v) : 32; if (z > 12) return hue(d); d->hbit += 2 * z + 1; return (v >> (31 - 2 * z)) - 1; }
+IL int vse(H264 *d) { u32 v = vue(d); return v & 1 ? (int)((v + 1) >> 1) : -(int)(v >> 1); }
+IL int vmore(const H264 *d) { return d->hbit < d->vend; }
+
 /* ---------------------------------------------------------------- vector prediction */
 IL int med(int a, int b, int c) { return a > b ? (b > c ? b : a > c ? c : a) : (a > c ? a : b > c ? c : b); }
 #define PK(x, y) (((u32)(x) & 0xffff) | (u32)(y) << 16)
@@ -380,7 +395,7 @@ NI void part(H264 *d, int x, int y, int w, int h, int ref, int shape) {
     if (shape == 1 && y == 0 && rb == ref) p = v[-8]; else if (shape == 1 && y && ra == ref) p = v[-1];             /* 16x8 */
     else if (shape == 2 && x == 0 && ra == ref) p = v[-1]; else if (shape == 2 && x && rc == ref) p = c;                /* 8x16 */
     else p = medmv(ref, ra, v[-1], rb, v[-8], rc, c);
-    int dx = mvd1(&d->c, d->ctx + 40, md[-1][0] + md[-8][0]), dy = mvd1(&d->c, d->ctx + 47, md[-1][1] + md[-8][1]);
+    int dx, dy; if (d->cabac) { dx = mvd1(&d->c, d->ctx + 40, md[-1][0] + md[-8][0]); dy = mvd1(&d->c, d->ctx + 47, md[-1][1] + md[-8][1]); } else { dx = vse(d); dy = vse(d); }
     int ax = absmin(dx), ay = absmin(dy); u16 a; ((u8 *)&a)[0] = ax; ((u8 *)&a)[1] = ay;
     p = PK((s16)p + dx, ((s32)p >> 16) + dy);
     for (j = 0; j < h; j++, v += 8, r += 8, md += 8) for (i = 0; i < w; i++) { v[i] = p; r[i] = ref; *(u16 *)md[i] = a; d->mbx[d->k].mv[(y + j) * 4 + x + i] = p; }
@@ -638,6 +653,7 @@ NI int intratype(H264 *d, int base, int isl) {
     t += 2 * cdecf(c, s + 3 + isl); t += cdecf(c, s + 3 + 2 * isl); return t;
 }
 NI int refidx(H264 *d, int q, const s8 *r) {
+    if (!d->cabac) { u32 v = d->nref == 2 ? vu(d, 1) ^ 1 : vue(d); return v > 32 ? 32 : (int)v; }
     int a = q & 1 ? r[q - 1] : d->A->refi[q + 1], b = q & 2 ? r[q - 2] : d->B->refi[q + 2], x = (a > 0) + 2 * (b > 0), v = 0;
     while (v < 32 && cdecf(&d->c, d->ctx + 54 + x)) { v++; x = (x >> 2) + 4; } return v;
 }
@@ -707,8 +723,8 @@ NI int pieces(H264 *d, int t, s8 *r) {
     MB *m = d->m; CB *c = &d->c; int i, no8 = 0;
         MBX *X = d->mbx + d->k; fillmv(d); m->one = 0;
         if (t == T_P88) {
-            int sub[4], j; for (i = 0; i < 4; i++) { sub[i] = cdecf(c, d->ctx + 21) ? 0 : !cdecf(c, d->ctx + 22) ? 1 : cdecf(c, d->ctx + 23) ? 2 : 3; no8 |= sub[i]; }
-            if (d->nref > 1) for (i = 0; i < 4; i++) r[i] = refidx(d, i, r);
+            int sub[4], j; for (i = 0; i < 4; i++) { sub[i] = !d->cabac ? (int)(vue(d) & 3) : cdecf(c, d->ctx + 21) ? 0 : !cdecf(c, d->ctx + 22) ? 1 : cdecf(c, d->ctx + 23) ? 2 : 3; no8 |= sub[i]; }
+            if (d->nref > 1 && !d->ref0) for (i = 0; i < 4; i++) r[i] = refidx(d, i, r);
             m->sub = no8 != 0;
             for (i = 0; i < 4; i++) {
                 int x = (i & 1) * 2, y = (i >> 1) * 2;
@@ -751,6 +767,148 @@ static int mbread(H264 *d) {
     m->cbp = cbpdec(d);
     if ((m->cbp & 15) && d->t8on && !no8) m->t8 = cdecf(c, d->ctx + 399 + A->t8 + B->t8);
     if (m->cbp) { qpdelta(d); m->qp = d->qp; if (m->cbp & 15) lumares(d, m->cbp); chroma(d, m->cbp, 0); } else d->lastdqp = 0;
+    return 0;
+}
+
+/* ---------------------------------------------------------------- the same without arithmetic coding (CAVLC): what Android Auto sends */
+static const u8 vnone[24];
+/* one block of coefficients: max = 16, 15 or 4, tab: factor and place of each, st: distance in tab (4 for the pieces of an 8x8 block). Returns their number, < 0: damaged */
+NI int vresid(H264 *d, int nc, int max, const u32 *tab, int st, u32 base) {
+    u32 v = vpk(d), e; int tc, t1, i, z, sl, zl, p, lev[16]; u32 *o = d->c.out;
+    if (nc >= 8) { e = v >> 26; d->hbit += 6; if (e == 3) return 0; tc = (e >> 2) + 1; t1 = e & 3; if (t1 > tc) return -1; }
+    else {
+        z = v ? __builtin_clz(v) : 32; if (nc < 0 && z > 7) z = 7; if (z > 15) return -1;
+        i = z * 8 + (v << z << 1 >> 29); e = nc < 0 ? vtokc[i] : vtok[nc < 2 ? 0 : nc < 4 ? 1 : 2][i]; if (!e) return -1;
+        d->hbit += e & 31; tc = e >> 7; t1 = e >> 5 & 3; if (!tc) return 0;
+    }
+    if (tc > max) return -1;
+    if (t1) { v = vpk(d); for (i = 0; i < t1; i++, v <<= 1) lev[i] = (s32)v < 0 ? -1 : 1; d->hbit += t1; }
+    sl = tc > 10 && t1 < 3;
+    for (i = t1; i < tc; i++) {
+        int n, c; v = vpk(d); z = v ? __builtin_clz(v) : 32; if (z > 15) return -1;
+        d->hbit += z + 1; n = z == 14 && !sl ? 4 : z == 15 ? 12 : sl; c = z << sl; if (n) c += vu(d, n);
+        if (z == 15 && !sl) c += 15;
+        if (i == t1 && t1 < 3) c += 2;
+        c = c & 1 ? -((c + 1) >> 1) : (c + 2) >> 1; lev[i] = c;
+        if (!sl) sl = 1; if ((c < 0 ? -c : c) > 3 << (sl - 1) && sl < 6) sl++;
+    }
+    zl = 0;
+    if (tc < max) {
+        v = vpk(d); z = v ? __builtin_clz(v) : 32; if (z > (max == 4 ? 3 : 9)) z = max == 4 ? 3 : 9;          /* a code of zeros only, and more zeros behind it: the last row */
+        i = z * 8 + (v << z << 1 >> 29); e = max == 4 ? vtzc[tc - 1][i] : vtz[tc - 1][i]; if (!e) return -1; d->hbit += e & 15; zl = e >> 4;
+        if (zl + tc > max) return -1;
+    }
+    p = zl + tc - 1;
+    for (i = 0; ; i++) {
+        u32 t = tab[p * st]; int a = lev[i] * (int)(t >> 16); if (st == 4) a = (a + 2) >> 2;
+        *o++ = ((t & 0xffff) + base) | (u32)a << 16;
+        if (i == tc - 1) break;
+        p--; if (zl) { v = vpk(d); z = v ? __builtin_clz(v) : 32; if (z > 11) z = 11; e = vrb[zl > 6 ? 6 : zl - 1][z * 8 + (v << z << 1 >> 29)]; if (!e || (int)(e >> 4) > zl) return -1; d->hbit += e & 15; p -= e >> 4; zl -= e >> 4; }
+    }
+    d->c.out = o; return tc;
+}
+IL const u8 *tcof(const H264 *d, const MB *q) { return q->type == 255 ? 0 : d->tc + 24 * (q - d->mb); }
+/* expected number of coefficients of block (x, y) in a grid n blocks wide: from its left and upper neighbour. t: own counts, a, b: those of the neighbouring macroblocks */
+IL int vnc(const u8 *t, const u8 *a, const u8 *b, int x, int y, int n) {
+    int l = x ? t[y * n + x - 1] : a ? a[y * n + n - 1] : -1, u = y ? t[(y - 1) * n + x] : b ? b[(n - 1) * n + x] : -1;
+    return l < 0 ? (u < 0 ? 0 : u) : u < 0 ? l : (l + u + 1) >> 1;
+}
+NI int vluma(H264 *d, int cbp, int ac) {                                  /* ac: I_16x16, without the first coefficient */
+    MB *m = d->m; const u8 *a = tcof(d, d->A), *b = tcof(d, d->B); u8 *t = d->tc + 24 * d->k; int z, nz = 0, dcz = 0, r;
+    const u32 *q = m->t8 ? d->dq8[m->qp] : d->dq4[m->qp] + ac;
+    for (z = 0; z < 16; z++) {
+        int x = bx[z], y = by[z], i; u32 *o = d->c.out; if (!(cbp >> (z >> 2) & 1)) { z |= 3; continue; }
+        if (m->t8) {
+            int sum = 0; for (i = 0; i < 4; i++) { r = vresid(d, vnc(t, a, b, x + (i & 1), y + (i >> 1), 4), 16, q + i, 4, 16 * z); if (r < 0) return -45; t[(y + (i >> 1)) * 4 + x + (i & 1)] = r; sum += r; }
+            if (sum) { nz |= 0x33 << (y * 4 + x); if (sum == 1 && (*o & 0xffff) == (u32)(16 * z)) dcz |= 1 << z; } z |= 3; continue;
+        }
+        r = vresid(d, vnc(t, a, b, x, y, 4), 16 - ac, q, 1, 16 * z); if (r < 0) return -45; t[y * 4 + x] = r;
+        if (r) { nz |= 1 << (y * 4 + x); if (r == 1 && (*o & 0xffff) == (u32)(16 * z)) dcz |= 1 << z; }
+    }
+    m->nz = nz; if (!ac) m->dcz = dcz; return 0;
+}
+NI int vchroma(H264 *d, int cbp) {
+    MB *m = d->m; int k, i, r; if (!(cbp & 0x30)) return 0;
+    for (k = 0; k < 2; k++) {
+        u32 *o = d->c.out; if ((r = vresid(d, -1, 4, plain2, 1, 0)) < 0) return -46;
+        if (r) {
+            int c[4] = {0, 0, 0, 0}, f = d->dqdc[d->qpc[k][m->qp]], x, y, z, w; u32 *q; m->dc |= 2 << k;
+            for (q = o; q < d->c.out; q++) c[*q & 3] = (s32)*q >> 16;
+            x = c[0] + c[1]; y = c[0] - c[1]; z = c[2] + c[3]; w = c[2] - c[3];
+            o[0] = (256 + 64 * k) | (u32)((x + z) * f >> 1) << 16; o[1] = (272 + 64 * k) | (u32)((y + w) * f >> 1) << 16; o[2] = (288 + 64 * k) | (u32)((x - z) * f >> 1) << 16; o[3] = (304 + 64 * k) | (u32)((y - w) * f >> 1) << 16; d->c.out = o + 4;
+        }
+    }
+    if (cbp & 0x20) {
+        int all = 0; const u8 *a = tcof(d, d->A), *b = tcof(d, d->B);
+        for (k = 0; k < 2; k++) {
+            u8 *t = d->tc + 24 * d->k + 16 + 4 * k; const u8 *ak = a ? a + 16 + 4 * k : 0, *bk = b ? b + 16 + 4 * k : 0; const u32 *q = d->dq4[d->qpc[k][m->qp]] + 1;
+            for (i = 0; i < 4; i++) { if ((r = vresid(d, vnc(t, ak, bk, i & 1, i >> 1, 2), 15, q, 1, 256 + 64 * k + 16 * i)) < 0) return -46; t[i] = r; if (r) all |= 1 << (4 * k + i); }
+        }
+        m->nzc = all;
+    }
+    return 0;
+}
+static int vqp(H264 *d) { int v = vse(d); if (v < -26 || v > 25) return -47; d->qp = (d->qp + v + 52) % 52; d->m->qp = d->qp; return 0; }
+NI int vintra(H264 *d, int im) {
+    MB *m = d->m; int i, r; u32 v; MBX *X = d->mbx + d->k;
+    if (im > 25) return -48;
+    *(u32 *)m->refi = *(u32 *)m->refb = 0xffffffff; m->one = 0; m->im = im;
+    if (im == 25) {
+        d->hbit = (d->hbit + 7) & ~7; if (d->hbit + 384 * 8 > d->vend) return -48;
+        m->type = T_PCM; m->qp = 0; m->cbp = 0x2f; m->nz = 0xffff; m->nzc = 0xff; m->dc = 7; X->mv[0] = d->hbit >> 3; d->hbit += 384 * 8; memset(d->tc + 24 * d->k, 16, 24); return 0;
+    }
+    if (im == 0) {
+        s8 *md = X->md; int t8 = d->t8on ? (int)vu(d, 1) : 0;
+        m->type = t8 ? T_I8 : T_I4; m->t8 = t8;
+        for (i = 0; i < 16; i += t8 ? 4 : 1) {
+            int x = bx[i], y = by[i], a, b, p;
+            a = x ? md[y * 4 + x - 1] : d->A->type == 255 ? -1 : d->A->type == T_I4 || d->A->type == T_I8 ? d->mbx[d->A - d->mb].md[4 * y + 3] : 2;
+            b = y ? md[y * 4 + x - 4] : d->B->type == 255 ? -1 : d->B->type == T_I4 || d->B->type == T_I8 ? d->mbx[d->B - d->mb].md[12 + x] : 2;
+            p = a < 0 || b < 0 ? 2 : a < b ? a : b;
+            if (!vu(d, 1)) { r = vu(d, 3); p = r + (r >= p); }
+            if (t8) md[y * 4 + x] = md[y * 4 + x + 1] = md[y * 4 + x + 4] = md[y * 4 + x + 5] = p; else md[y * 4 + x] = p;
+        }
+        if ((v = vue(d)) > 3) return -48; m->cpm = v;
+        if ((v = vue(d)) > 47) return -48; m->cbp = vcbpi[v];
+        if (m->cbp) { if ((r = vqp(d)) < 0) return r; if ((m->cbp & 15) && (r = vluma(d, m->cbp, 0)) < 0) return r; }
+    } else {
+        int l15 = im >= 13, cc = ((im - 1) >> 2) % 3, z; u32 *o = d->c.out, *w;
+        m->type = T_I16; m->cbp = (l15 ? 15 : 0) | cc << 4;
+        if ((v = vue(d)) > 3) return -48; m->cpm = v;
+        if ((r = vqp(d)) < 0 || (r = vresid(d, vnc(vnone, tcof(d, d->A), tcof(d, d->B), 0, 0, 4), 16, plain4, 1, 0)) < 0) return -48;
+        if (r) {
+            s16 *q = d->ldc; int f = d->dqdc[m->qp], k; m->dc |= 1;
+            for (w = o; w < d->c.out; w++) q[*w & 15] = (s32)*w >> 16;
+            for (k = 0; k < 4; k++) { int s0 = q[4 * k] + q[4 * k + 1], s1 = q[4 * k] - q[4 * k + 1], s2 = q[4 * k + 2] + q[4 * k + 3], s3 = q[4 * k + 2] - q[4 * k + 3]; q[4 * k] = s0 + s2; q[4 * k + 1] = s0 - s2; q[4 * k + 2] = s1 - s3; q[4 * k + 3] = s1 + s3; }
+            for (k = 0; k < 4; k++) { int s0 = q[k] + q[4 + k], s1 = q[k] - q[4 + k], s2 = q[8 + k] + q[12 + k], s3 = q[8 + k] - q[12 + k]; q[k] = s0 + s2; q[4 + k] = s0 - s2; q[8 + k] = s1 - s3; q[12 + k] = s1 + s3; }
+            for (z = 0; z < 16; z++) *o++ = 16 * z | (u32)((q[by[z] * 4 + bx[z]] * f + 2) >> 2) << 16;
+            d->c.out = o; memset(q, 0, 32);
+        }
+        if (l15 && (r = vluma(d, 15, 1)) < 0) return r;
+    }
+    return vchroma(d, m->cbp);
+}
+static int vmb(H264 *d) {
+    MB *m = d->m; const MB *A = d->A, *B = d->B; int i, r; u32 v;
+    ((u32 *)m)[0] = (u32)d->slice << 8 | 1u << 16; ((u32 *)m)[1] = 0; ((u32 *)m)[2] = (u32)d->qp << 16 | (u32)d->dbf << 24; ((u32 *)m)[3] = 0;
+    memset(d->tc + 24 * d->k, 0, 24);
+    if (!d->isP) return vintra(d, vue(d));
+    if (d->run < 0) { v = vue(d); if (v > (u32)(d->total - d->k)) return -49; d->run = v; }
+    if (d->run > 0) {
+        d->run--; v = 0; *(u32 *)m->refi = 0; *(u32 *)m->refb = d->rb0;
+        if (A->type != 255 && B->type != 255 && !(A->refi[1] == 0 && mvof(d, A, 3) == 0) && !(B->refi[2] == 0 && mvof(d, B, 12) == 0)) v = pred16(d, 0);
+        m->mv0 = v; return 0;
+    }
+    d->run = -1; v = vue(d); if (v >= 5) return vintra(d, v - 5);
+    s8 rf[4] = {0, 0, 0, 0}; int no8 = 0; d->ref0 = v == 4;
+    if (v == 0) {
+        int dx, dy; u32 p; m->type = T_P16; if (d->nref > 1) rf[0] = rf[1] = rf[2] = rf[3] = refidx(d, 0, rf);
+        p = pred16(d, rf[0]); dx = vse(d); dy = vse(d); m->mv0 = PK((s16)p + dx, ((s32)p >> 16) + dy);
+    } else { m->type = v == 1 ? T_P168 : v == 2 ? T_P816 : T_P88; no8 = pieces(d, m->type, rf); }
+    for (i = 0; i < 4; i++) { if (rf[i] >= d->nref) return -20; m->refi[i] = rf[i]; m->refb[i] = d->list[rf[i]] - d->b; }
+    if ((v = vue(d)) > 47) return -48; m->cbp = vcbpp[v];
+    if ((m->cbp & 15) && d->t8on && !no8) m->t8 = vu(d, 1);
+    if (m->cbp) { if ((r = vqp(d)) < 0 || ((m->cbp & 15) && (r = vluma(d, m->cbp, 0)) < 0)) return r; return vchroma(d, m->cbp); }
     return 0;
 }
 
@@ -875,10 +1033,6 @@ IL void strengths(H264 *d) {
 }
 
 /* ---------------------------------------------------------------- headers */
-static u32 hb(H264 *d) { u32 v = d->hbit < d->hlen * 8 ? d->h[d->hbit >> 3] >> (7 - (d->hbit & 7)) & 1 : 0; d->hbit++; return v; }
-static u32 hu(H264 *d, int n) { u32 v = 0; while (n--) v = v << 1 | hb(d); return v; }
-static u32 hue(H264 *d) { int z = 0; while (!hb(d) && z < 31) z++; return (1u << z) - 1 + hu(d, z); }
-static int hse(H264 *d) { u32 v = hue(d); return v & 1 ? (int)((v + 1) >> 1) : -(int)(v >> 1); }
 #define AL(x) (((x) + 31) & ~31u)
 NI void layout(H264 *d) {
     int i, st = ST, cst = CST, h = d->H * 16;
@@ -896,11 +1050,18 @@ NI int sps(H264 *d) {
     d->nrefs = hue(d); hb(d); w = hue(d) + 1; h = hue(d) + 1; if (!hb(d)) return -7; if ((u32)d->nrefs > NBUF - 2) return -8;
     if ((u32)(w - 1) >= (u32)d->maxw >> 4 || (u32)(h - 1) >= (u32)d->maxh >> 4 || w * 16 > ST) return -9;
     if (!had || w != d->W || h != d->H) { d->W = w; d->H = h; d->total = w * h; layout(d); d->out = 0; d->cur = 0; }
+    hb(d); if (hb(d)) for (n = 0; n < 4; n++) hue(d);                            /* direct_8x8, cropping (not used) */
+    d->colour = 0;
+    if (hb(d)) {                                             /* what the colours are, if the sender says so */
+        if (hb(d) && hu(d, 8) == 255) hu(d, 32);
+        if (hb(d)) hb(d);
+        if (hb(d)) { hu(d, 3); if (hb(d)) d->colour |= H264_FULL; if (hb(d)) { hu(d, 16); if (hu(d, 8) == 1) d->colour |= H264_709; } }
+    }
     d->have_sps = 1; return 0;
 }
 NI int pps(H264 *d) {
     int i, o; d->have_pps = 0; hue(d); hue(d); d->cabac = hb(d); d->bfpo = hb(d); if (hue(d)) return -10; d->nactive = hue(d) + 1; hue(d); if (hb(d)) return -11; hu(d, 2);
-    d->qp0 = 26 + hse(d); hse(d); d->cqo[0] = d->cqo[1] = hse(d); d->dbc = hb(d); if (hb(d)) return -12; d->rpc = hb(d); d->t8on = 0; if (!d->cabac) return -13;
+    d->qp0 = 26 + hse(d); hse(d); d->cqo[0] = d->cqo[1] = hse(d); d->dbc = hb(d); if (hb(d)) return -12; d->rpc = hb(d); d->t8on = 0;
     o = d->hlen * 8 - 1; while (o > 0 && !(d->h[o >> 3] >> (7 - (o & 7)) & 1)) o--;
     if (d->hbit < o) { d->t8on = hb(d); if (hb(d)) return -14; d->cqo[1] = hse(d); }
     for (i = 0; i < 52; i++) { int k; for (k = 0; k < 2; k++) { int q = i + d->cqo[k]; d->qpc[k][i] = qpctab[q < 0 ? 0 : q > 51 ? 51 : q]; } }
@@ -942,7 +1103,9 @@ NI int blocks(H264 *d, int first) {
     for (k = first; k < d->total; ) {
         MB *m = d->mb + k; u32 *co = d->c.out; int end, e;
         d->k = k; d->m = m; d->A = d->mx && AV(m - 1) ? m - 1 : &mbnone; d->B = d->my && AV(m - d->W) ? m - d->W : &mbnone;
-        p0 = d->c.p; e = mbread(d); end = e >= 0 && cterm(&d->c);
+        p0 = d->c.p;
+        if (d->cabac) { e = mbread(d); end = e >= 0 && cterm(&d->c); }
+        else { e = vmb(d); end = e >= 0 && d->run <= 0 && !vmore(d); if (d->hbit > d->vend) e = -44, end = 0; d->c.p = d->h + (d->hbit >> 3); }
         if (e < 0 || d->c.p > d->c.end + 4 || (end ? k + 1 < d->total && d->single : k + 1 == d->total)) {      /* something is wrong */
             if (!d->isP ? e < 0 || k + 1 < d->total : (!d->single && k + 1 < d->total) || (p0 < d->c.end - 2 && d->total - k > 2 * d->W)) return e < 0 ? e : -41;
             if (d->isP) {
@@ -970,7 +1133,7 @@ NI int slice(H264 *d, int type, int ref) {
     d->nref = d->nactive; if (d->isP) { if (hb(d)) d->nref = hue(d) + 1; if (hb(d)) for (;;) { u32 op = hue(d); if (op > 2) break; if (nord < 33) { ord[nord][0] = op; ord[nord++][1] = hue(d); } else return -32; } }
     if ((u32)(d->nref - 1) > 31 || (u32)first >= (u32)d->total) return -33;
     if (ref) { if (d->idr) { hb(d); ltf = hb(d); } else if (hb(d)) for (;;) { u32 op = hue(d); if (!op) break; if (nmm > 15) return -34; mm[nmm][0] = op; mm[nmm][1] = op == 1 || op == 2 || op == 3 || op == 4 || op == 6 ? hue(d) : 0; mm[nmm][2] = op == 3 ? hue(d) : 0; nmm++; } }
-    if (d->isP) idc = hue(d); if ((u32)idc > 2) return -35; d->qp = d->qp0 + hse(d); d->dbf = d->dba = d->dbb = 0; if (d->dbc) { d->dbf = hue(d); if (d->dbf != 1) { d->dba = hse(d) * 2; d->dbb = hse(d) * 2; } }
+    if (d->isP && d->cabac) idc = hue(d); if ((u32)idc > 2) return -35; d->qp = d->qp0 + hse(d); d->dbf = d->dba = d->dbb = 0; if (d->dbc) { d->dbf = hue(d); if (d->dbf != 1) { d->dba = hse(d) * 2; d->dbb = hse(d) * 2; } }
     if ((u32)d->qp > 51) return -36;
     if (first == 0 || !d->cur) {                         /* a new picture */
         if (d->cur) d->cur->busy = 0;
@@ -990,8 +1153,13 @@ NI int slice(H264 *d, int type, int ref) {
             if (!b) return -40; for (j = d->nref; j > i; j--) d->list[j] = d->list[j - 1]; d->list[i] = b; for (j = k = i + 1; j <= d->nref; j++) if (d->list[j] != b) d->list[k++] = d->list[j];
         }
     }
+    if (!d->cabac) {
+        i = d->hlen * 8 - 1; while (i > d->hbit && !(d->h[i >> 3] >> (7 - (i & 7)) & 1)) i--;          /* the last 1 marks the end */
+        d->vend = i; d->run = -1; d->c.p = d->h + (d->hbit >> 3); d->c.end = d->h + d->hlen;
+    } else {
     for (i = 0; i < 460; i++) { int s = ((h264_cabac_init[d->isP ? idc + 1 : 0][i][0] * d->qp) >> 4) + h264_cabac_init[d->isP ? idc + 1 : 0][i][1]; s = s < 1 ? 1 : s > 126 ? 126 : s; d->ctx[i] = (s < 64 ? (63 - s) << 1 : (s - 64) << 1 | 1) * 8; }
     cstart(&d->c, d->h + ((d->hbit + 7) >> 3), d->h + d->hlen); d->lastdqp = 0;
+    }
     if ((u32)d->dbf > 2) return -43;
     if (d->thra != d->dba + 1000 || d->thrb != d->dbb) { d->thra = d->dba + 1000; d->thrb = d->dbb; for (i = 0; i < 52; i++) { int ia = i + d->dba, ib = i + d->dbb; ia = ia < 0 ? 0 : ia > 51 ? 51 : ia; ib = ib < 0 ? 0 : ib > 51 ? 51 : ib; d->thr[i].on = alphat[ia] && betat[ib]; d->thr[i].a = alphat[ia] - 1; d->thr[i].b = betat[ib] - 1; d->thr[i].tc = tc0t[ia]; } }
     if (d->isP) d->rb0 = 0x01010101u * (u32)(d->list[0] - d->b);
@@ -1018,13 +1186,13 @@ NI int slice(H264 *d, int type, int ref) {
 
 /* ---------------------------------------------------------------- outside */
 static u32 bufsize(int w, int h) { u32 W = (w + 15) >> 4, H = (h + 15) >> 4; (void)W; return AL(ST * H * 16 + 2 * CST * H * 8); }
-unsigned h264_need(int w, int h) { u32 W = (w + 15) >> 4, H = (h + 15) >> 4; return AL(sizeof(H264)) + AL(W * H * sizeof(MB)) + AL(W * H * sizeof(MBX)) + AL(W * H * sizeof(FIL)) + NBUF * (bufsize(w, h) + AL(W * H * 16)) + AL(W * H * 400 + 4096) + W * 400 * 4 * (BATCH < H ? BATCH : H); }
+unsigned h264_need(int w, int h) { u32 W = (w + 15) >> 4, H = (h + 15) >> 4; return AL(sizeof(H264)) + AL(W * H * sizeof(MB)) + AL(W * H * sizeof(MBX)) + AL(W * H * sizeof(FIL)) + NBUF * (bufsize(w, h) + AL(W * H * 16)) + AL(W * H * 400 + 4096) + AL(W * H * 24) + W * 400 * 4 * (BATCH < H ? BATCH : H); }
 H264 *h264_open(void *mem, int w, int h) {
     u8 *p = mem; H264 *d = mem; int i, j, m; u32 W = (w + 15) >> 4, H = (h + 15) >> 4;
     static const u8 v4[6][3] = {{10,16,13},{11,18,14},{13,20,16},{14,23,18},{16,25,20},{18,29,23}}, v8[6][6] = {{20,18,32,19,25,24},{22,19,35,21,28,26},{26,23,42,24,33,31},{28,25,45,26,35,33},{32,28,51,30,40,38},{36,32,58,34,46,43}};
     memset(mem, 0, sizeof(H264)); p += AL(sizeof(H264)); d->mb = (MB *)p; memset(p, 0, W * H * sizeof(MB)); p += AL(W * H * sizeof(MB)); d->mbx = (MBX *)p; p += AL(W * H * sizeof(MBX)); d->f = (FIL *)p; p += AL(W * H * sizeof(FIL));
     for (i = 0; i < NBUF; i++) { d->b[i].mem = p; p += bufsize(w, h); d->b[i].id = (u32 *)p; p += AL(W * H * 16); }
-    d->co0 = (u32 *)p; p += W * 400 * 4 * (BATCH < H ? BATCH : H); d->rbsp = p; d->rbspcap = W * H * 400 + 4000; d->maxw = W * 16; d->maxh = H * 16;
+    d->co0 = (u32 *)p; p += W * 400 * 4 * (BATCH < H ? BATCH : H); d->rbsp = p; d->rbspcap = W * H * 400 + 4000; d->tc = p + AL(W * H * 400 + 4096); d->maxw = W * 16; d->maxh = H * 16;
     for (i = 0; i < 128; i++) { int k = i >> 1; for (j = 0; j < 4; j++) CT[i].lps[j] = LPS[k * 4 + j]; CT[i].nm = ((k < 62 ? k + 1 : k) * 2 + (i & 1)) * 8; CT[i].nl = (TL[k] * 2 + (k ? i & 1 : !(i & 1))) * 8; }
     for (i = -CR; i < 256 + CR; i++) CLIP[i] = clp(i);
     for (m = 0; m < 52; m++) {
@@ -1054,6 +1222,7 @@ int h264_nal(H264 *d, const unsigned char *n, int len) {
     d->h = o; d->hlen = k; d->hbit = 0;
     return t == 7 ? sps(d) : t == 8 ? pps(d) : slice(d, t, ref);
 }
+int h264_colour(H264 *d) { return d->colour; }
 unsigned h264_mended(H264 *d) { return d->mended; }
 void h264_single(H264 *d) { d->single = 1; }
 const H264Pic *h264_pic(H264 *d) { return d->out ? &d->out->p : 0; }

@@ -1,10 +1,20 @@
 # Windows CE on MIPS: a starting point
 
+*[Italiano](README.it.md)*
+
 Write your own programs for old car head units and other devices that run **Windows CE 6 on a 32-bit MIPS processor**, from a normal Mac or Linux computer. No Microsoft SDK, no virtual machine.
 
 This is what was left over, in a good way, from getting CarPlay onto the factory head unit of a 2015 Hyundai Santa Fe Sport. **It is not a ready-made CarPlay app and it installs nothing.** It is the part that isn't tied to that one car.
 
 ![The window sample in the emulator](docs/window.png)
+
+## This fork: Android Auto over USB (experimental)
+
+Wired Android Auto without a dongle for one unit: Renault MediaNav Evolution, software 9.1.3. In the car it starts and shows real pictures; **it still loses the connection**. Status, open points, tests and what we learned about the USB stack: **[docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md)**. Only in a parked car.
+
+New here: `aa/` (protocol, TLS, program), `samples/aadrv` (USB driver), `samples/aa_usb` (cable test), `samples/aa_run` (the program), and CAVLC and colour support in `decoder/`. Unlike the original project, this fork does contain a USB driver with fixed addresses. It checks for that one software version and refuses to start on any other.
+
+No certificate or private key is included. `aa/tls` holds parts of [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 2.28 with small changes, under its own licence (`aa/tls/LICENSE`). Android Auto is a trademark of Google LLC; this project has nothing to do with Google or Renault.
 
 ## What's inside
 
@@ -76,6 +86,7 @@ The decoder gives the same pictures as ffmpeg, bit for bit. `decoder/test.sh` ch
 
 ## Credits
 
+- Android Auto messages were learned from the open projects [aasdk](https://github.com/opencardev/aasdk) and [openauto-prodigy](https://github.com/mrmees/openauto-prodigy). The code here is new.
 - The dongle's protocol was learned from [node-CarPlay](https://github.com/rhysmorgan134/node-CarPlay) and [pycarplay](https://github.com/electric-monk/pycarplay). The code here is new.
 - The start values in `decoder/h264_tables.h` are those of the H.264 standard. They were read out of an ffmpeg build instead of typed from the PDF.
 - Emulation: [Unicorn](https://www.unicorn-engine.org).

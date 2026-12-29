@@ -1,0 +1,119 @@
+# Wired Android Auto on a Renault MediaNav Evolution
+
+*[Italiano](ANDROID_AUTO.it.md)*
+
+Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: it starts and shows real pictures, and it still loses the connection.** Read [SAFETY.md](SAFETY.md) first.
+
+Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, one USB port, Jungo USBware stack), with a Samsung Galaxy S25.
+
+> **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
+
+## Status (29 December 2026, version 10)
+
+| Part | State |
+|---|---|
+| USB connection, switch to accessory mode | Works in the car |
+| Unplugging is noticed, the USB stick works again afterwards | Works in the car |
+| TLS and certificate | Accepted by the phone |
+| Video, 800×480 | Works in the car, up to 267 pictures, no decoder errors |
+| Damaged data that arrives | Found and repaired, 10 of 10 in two sessions. The cause is likely, not proven |
+| Stable connection | **No.** Sessions ended after 3 KB to 4.5 MB. Version 10 has a likely fix that has **not been in the car yet** |
+| Touch | Works in the emulator, not confirmed in the car |
+| Sound over USB | Data arrives, never heard. Music over Bluetooth works next to it |
+| Microphone | Not written. The channel opens and stays silent |
+
+## Still to do
+
+To call it working:
+
+1. A session of 30 minutes without a loss.
+2. Touch confirmed in the car.
+3. Less delay (about 150 ms on average, including the hang at the end of that session).
+
+For daily use:
+
+4. Leave the music to Bluetooth, check the spoken directions.
+5. Microphone for the assistant.
+6. Connect again by itself. Today the unit has to be switched off after a loss.
+7. A comfortable way to start it.
+8. Live next to the factory software: reversing camera, volume, calls, switching off.
+9. The real driving state of the car.
+10. Remove the 30 minute limit and the test messages.
+
+## The certificate
+
+The phone only accepts a head unit with a certificate from Google's chain. `aa_run` needs `aa_cert.pem` and `aa_key.pem` next to the program. **They are not in this repository, and please don't add them:** `.gitignore` keeps them out. With a pair you make yourself `aa_usb` works, and `aa_run` stops at the TLS handshake.
+
+## Build
+
+```bash
+./build.sh aadrv aa_usb aa_run play264
+```
+
+The files are in `build/`. Values you can change with `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=4`, `AA_MINUTES=30`, `AA_NO_SOUND`.
+
+## Test
+
+Rules: car parked, engine running (outdoors) or a battery charger, **switch the unit off completely and on again before and after every test**. A driver stays loaded until then, and the program refuses an old one.
+
+| Program | Changes the USB state | What it shows |
+|---|---|---|
+| `play264.exe` | no | Is the decoder right and fast enough? |
+| `aa_usb.exe` | **yes** | Does the phone switch to accessory mode and answer? Needs no certificate |
+| `aa_run.exe` | **yes** | Everything |
+
+1. Put the program, `aadrv.dll` and, for `aa_run`, the two PEM files in one folder on the stick, and start the program from there. It copies itself to `\Temp`. Its messages are in Italian.
+2. Remove the stick when it says so. **Wait** until it asks for the phone.
+3. Connect the phone, unlocked and with USB debugging on.
+4. To leave, hold the top left corner for 3 seconds.
+5. Unplug the phone when asked. After `FINE`, put the stick back **before you switch off** and wait for `Rapporto copiato sulla chiavetta`.
+
+`aa_report.txt` is the report. `aa_dump.bin` holds the last encrypted data of a session that broke. Keep both to yourself or look through them before you share them.
+
+## What the report says
+
+| Line | Meaning |
+|---|---|
+| `USBware riconosciuto: 0` | Other software version. Nothing was touched |
+| `driver in memoria, versione` | An older driver is still loaded: switch off and on |
+| `TLS, accordo fallito` | Certificate refused, or no common cipher suite |
+| `RIPARATO al byte` | A block arrived damaged and was corrected; which bits changed |
+| `blocchi rovinati, usati lo stesso` | Damaged blocks of video or sound that could not be repaired |
+| `scrittura USB, esito: c` | A write ran out of time (5 s) |
+| `coda del controller, stato` | The controller's queue token. Bit 7 set: it is trying, the phone refuses |
+| `scritture non multiple di 4` | Should be 3, all at the beginning |
+| `distacco ricevuto` | The unit noticed that the phone was unplugged |
+
+## What we learned about USBware 9.1.3
+
+All addresses belong to this one version. The driver compares the first instructions of every function it uses and does nothing when one differs.
+
+**The lock.** USBware lets one thread work at a time (semaphore at `0xC0AFBDD4`). Code from outside has to call `0xC09BB31C` before and `0xC09BB33C` after, on every way out. USBware's own waits (`0xC09B782C`, `0xC09B7768`) release the lock and *take it again*. Without the first call it stays taken forever after one synchronous transfer, the hub thread stops, and no device comes or goes until the unit is switched off. `probe`, `attach` and `detach` are called with the lock already taken. *Proven in the car.*
+
+**Short reads** end with status `0x14` unless the request has flag 4.
+
+**The spoiled byte.** Five damaged blocks out of five had one wrong byte: the first of the last, incomplete 32 bit word of the transfer. The likely reason is that the controller holds back that last piece until its memory is read, and the first read still sees the old value. For the data that arrives, the program finds the changed bits from the difference between the two GCM tags, repairs them and checks the whole block again.
+
+**Why the connection breaks (hypothesis).** The same thing can happen to what we send. The phone cannot repair it, ends TLS and takes no more data: the controller's queue then stands at `80278c81`, active, in PING state, without errors. With this fault simulated in the emulator, version 9 stops the way it does in the car. Version 10 fills every encrypted message to a multiple of 4 bytes with an unknown protobuf field (2047), and gets through.
+
+**Relaxed check.** A block of video or sound that stays damaged is used anyway, without its integrity check. That is a choice for a cable in your own car, not for a network. Control messages are never accepted like that. See `aa/tls/library/ssl_msg.c`.
+
+## Checked on a computer
+
+- The decoder gives the same pictures as ffmpeg on 12 videos and on two intact recordings of the phone.
+- Protocol and TLS against a simulated phone, with 4 cipher suites.
+- The real MIPS programs in an emulator with a simulated USBware: connection, session, touch, sudden unplugging, clean exit, damaged data, lost and refused transfers. The emulator setup for this is not in the repository, because it needs a copy of the unit's own code.
+
+## Where things are
+
+| File | What it is |
+|---|---|
+| `aa/aap.c` | Android Auto protocol |
+| `aa/aa_tls.c`, `aa/tls/` | TLS 1.2, parts of Mbed TLS 2.28 with small changes |
+| `aa/app.c` | Window, threads, video, sound, report |
+| `aa/aadrv.h` | What the driver `AAD1:` understands |
+| `samples/aadrv/` | The USB driver |
+| `samples/aa_usb/`, `samples/aa_run/` | Cable test and main program |
+| `decoder/` | H.264 decoder, now also with CAVLC and the stream's own colours |
+
+If the connection breaks, the phone may know why. Right after it, without restarting the phone: `adb logcat -d`. It can contain personal data, so only share the lines about Android Auto.

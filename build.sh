@@ -7,6 +7,7 @@
 #   ENTRY=name          start function (default: entry)      IMPORT_DLLS="toolhelp.dll"   more DLLs than coredll.dll (needs ordinals/<dll>.txt)
 #   ARCH=mips32         for MIPS32 processors only (default: mips2, runs on everything Windows CE 6 for MIPS runs on)
 #   DECODER=1           adds the H.264 decoder (MIPS32 only)
+#   SRCS="aa/x.c ..."   more source files, from anywhere    MOREFLAGS="-I..."   compiler options for this program only
 # CLANG=/path/to/clang picks a compiler. XFLAGS="-DSOMETHING" adds compiler options.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,7 +22,7 @@ CFLAGS="--target=mipsel-unknown-none-elf -mabi=32 -msoft-float -mno-abicalls -fn
  -fno-asynchronous-unwind-tables -fno-unwind-tables -Iinclude -Idecoder -Icarplay ${XFLAGS:-}"
 [ $# -gt 0 ] || set -- $(ls samples)
 for t in "$@"; do
-  KIND=exe; ENTRY=entry; EXPORTS=""; IMPORT_DLLS=""; ARCH=mips2; DECODER=""
+  KIND=exe; ENTRY=entry; EXPORTS=""; IMPORT_DLLS=""; ARCH=mips2; DECODER=""; SRCS=""; MOREFLAGS=""
   [ -f "samples/$t/build.cfg" ] && . "samples/$t/build.cfg"
   o=build/obj/$t; mkdir -p "$o"; objs=()
   if [ -n "$DECODER" ]; then
@@ -31,7 +32,7 @@ for t in "$@"; do
     "$CLANG" $CFLAGS -march=mips32 -O2 -c decoder/yuv565.c -o "$o/yuv565.o"
     objs+=("$o/h264_mips.o" "$o/h264sw.o" "$o/yuv565.o")
   fi
-  for f in samples/$t/*.c; do n=$o/$(basename "${f%.c}").o; "$CLANG" $CFLAGS -march=$ARCH -c "$f" -o "$n"; objs+=("$n"); done
+  for f in samples/$t/*.c $SRCS; do n=$o/$(basename "${f%.c}").o; "$CLANG" $CFLAGS $MOREFLAGS -march=$ARCH -c "$f" -o "$n"; objs+=("$n"); done
   args=(-o "build/$t.$KIND" --entry "$ENTRY" --map "$o/$t.map")
   [ "$KIND" = dll ] && args+=(--dll)
   [ -n "$DECODER" ] && args+=(--order decoder/h264.order)

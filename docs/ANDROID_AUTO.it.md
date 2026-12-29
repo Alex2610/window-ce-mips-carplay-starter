@@ -1,0 +1,119 @@
+# Android Auto via cavo su Renault MediaNav Evolution
+
+*[English](ANDROID_AUTO.md)*
+
+Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: parte e mostra immagini vere, ma perde ancora la connessione.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
+
+Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, una porta USB, stack Jungo USBware), con un Samsung Galaxy S25.
+
+> **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
+
+## Stato (29 dicembre 2026, versione 10)
+
+| Parte | Stato |
+|---|---|
+| Collegamento USB e passaggio in modo accessorio | Funziona in auto |
+| Lo scollegamento viene visto e la chiavetta funziona di nuovo | Funziona in auto |
+| TLS e certificato | Accettati dal telefono |
+| Video 800×480 | Funziona in auto, fino a 267 immagini, nessun errore del decoder |
+| Dati alterati in arrivo | Trovati e riparati, 10 su 10 in due sessioni. Causa probabile, non dimostrata |
+| Connessione stabile | **No.** Le sessioni sono finite dopo 3 KB - 4,5 MB. La versione 10 ha un rimedio probabile, **non ancora provato in auto** |
+| Tocco | Funziona nell'emulatore, non confermato in auto |
+| Suono via USB | I dati arrivano, mai sentito. La musica via Bluetooth funziona in parallelo |
+| Microfono | Non scritto. Il canale si apre e resta muto |
+
+## Che cosa manca
+
+Per dire che funziona:
+
+1. Una sessione di 30 minuti senza cadute.
+2. Il tocco confermato in auto.
+3. Meno ritardo (circa 150 ms in media, compreso il blocco alla fine di quella sessione).
+
+Per l'uso quotidiano:
+
+4. Lasciare la musica al Bluetooth e verificare le indicazioni vocali.
+5. Microfono per l'assistente.
+6. Riconnessione automatica. Oggi, dopo una caduta, va spenta l'unità.
+7. Un modo comodo per avviarlo.
+8. Convivenza con il software di fabbrica: retromarcia, volume, chiamate, spegnimento.
+9. Lo stato di guida reale dell'auto.
+10. Togliere il limite di 30 minuti e i messaggi di prova.
+
+## Il certificato
+
+Il telefono accetta solo un'unità con un certificato della catena di Google. `aa_run` vuole `aa_cert.pem` e `aa_key.pem` accanto al programma. **In questo repository non ci sono, e per favore non aggiungeteli:** `.gitignore` li esclude. Con una coppia fatta in casa `aa_usb` funziona, `aa_run` si ferma all'accordo TLS.
+
+## Compilare
+
+```bash
+./build.sh aadrv aa_usb aa_run play264
+```
+
+I file finiscono in `build/`. Valori modificabili con `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=4`, `AA_MINUTES=30`, `AA_NO_SOUND`.
+
+## Provare
+
+Regole: auto parcheggiata, motore acceso (all'aperto) o caricabatterie, **spegnere del tutto l'unità e riaccenderla prima e dopo ogni prova**. Fino ad allora un driver resta caricato, e il programma ne rifiuta uno vecchio.
+
+| Programma | Cambia lo stato USB | Che cosa mostra |
+|---|---|---|
+| `play264.exe` | no | Il decoder è giusto e abbastanza veloce? |
+| `aa_usb.exe` | **sì** | Il telefono passa in modo accessorio e risponde? Non serve il certificato |
+| `aa_run.exe` | **sì** | Tutto |
+
+1. Metti in una cartella della chiavetta il programma, `aadrv.dll` e, per `aa_run`, i due file PEM, poi avvialo da lì. Si copia da solo in `\Temp`.
+2. Togli la chiavetta quando lo dice. **Aspetta** che chieda il telefono.
+3. Collega il telefono, sbloccato e con il debug USB attivo.
+4. Per uscire tieni premuto 3 secondi l'angolo in alto a sinistra.
+5. Scollega il telefono quando lo chiede. Dopo `FINE` reinserisci la chiavetta **prima di spegnere** e aspetta `Rapporto copiato sulla chiavetta`.
+
+`aa_report.txt` è il rapporto. `aa_dump.bin` contiene gli ultimi dati cifrati di una sessione interrotta. Tienili per te o controllali prima di condividerli.
+
+## Che cosa dice il rapporto
+
+| Riga | Significato |
+|---|---|
+| `USBware riconosciuto: 0` | Altra versione del software. Non è stato toccato nulla |
+| `driver in memoria, versione` | È ancora caricato un driver vecchio: spegni e riaccendi |
+| `TLS, accordo fallito` | Certificato rifiutato, o nessuna suite in comune |
+| `RIPARATO al byte` | Un blocco è arrivato alterato ed è stato corretto; quali bit sono cambiati |
+| `blocchi rovinati, usati lo stesso` | Blocchi di video o suono alterati e non riparabili |
+| `scrittura USB, esito: c` | Una scrittura è scaduta (5 s) |
+| `coda del controller, stato` | Lo stato della coda del controller. Bit 7 acceso: sta provando, il telefono rifiuta |
+| `scritture non multiple di 4` | Dovrebbero essere 3, tutte all'inizio |
+| `distacco ricevuto` | L'unità ha visto che il telefono è stato scollegato |
+
+## Che cosa abbiamo imparato su USBware 9.1.3
+
+Tutti gli indirizzi valgono solo per questa versione. Il driver confronta le prime istruzioni di ogni funzione che usa e, se una è diversa, non fa nulla.
+
+**Il lucchetto.** USBware fa lavorare un thread alla volta (semaforo a `0xC0AFBDD4`). Chi lo chiama da fuori deve chiamare `0xC09BB31C` prima e `0xC09BB33C` dopo, in ogni uscita. Le attese interne di USBware (`0xC09B782C`, `0xC09B7768`) rilasciano il lucchetto e *lo riprendono*. Senza la prima chiamata resta preso per sempre dopo un solo trasferimento sincrono, il thread dell'hub si ferma e nessun dispositivo va o viene fino allo spegnimento. `probe`, `attach` e `detach` vengono chiamate a lucchetto già preso. *Dimostrato in auto.*
+
+**Le letture corte** finiscono con esito `0x14`, a meno che la richiesta abbia il flag 4.
+
+**Il byte rovinato.** Cinque blocchi alterati su cinque avevano un solo byte sbagliato: il primo dell'ultima parola di 32 bit incompleta del trasferimento. La ragione probabile è che il controller trattiene quell'ultimo pezzo finché la sua memoria non viene letta, e la prima lettura vede ancora il valore vecchio. Per i dati in arrivo il programma ricava i bit cambiati dalla differenza fra i due codici GCM, li ripara e ricontrolla tutto il blocco.
+
+**Perché cade la connessione (ipotesi).** Lo stesso può succedere ai dati che mandiamo. Il telefono non può ripararli, chiude il TLS e non accetta più dati: la coda del controller resta allora a `80278c81`, attiva, in stato PING, senza errori. Simulando questo difetto nell'emulatore, la versione 9 si ferma come in auto. La versione 10 allunga ogni messaggio cifrato a un multiplo di 4 byte con un campo protobuf sconosciuto (2047), e arriva in fondo.
+
+**Controllo allentato.** Un blocco di video o suono che resta alterato viene usato lo stesso, senza controllo di integrità. È una scelta adatta a un cavo nella propria auto, non a una rete. I messaggi di controllo non vengono mai accettati così. Vedi `aa/tls/library/ssl_msg.c`.
+
+## Verificato al computer
+
+- Il decoder dà le stesse immagini di ffmpeg su 12 video e su due registrazioni integre del telefono.
+- Protocollo e TLS contro un telefono simulato, con 4 suite di cifratura.
+- I veri programmi MIPS in un emulatore con USBware simulato: collegamento, sessione, tocco, scollegamento improvviso, uscita pulita, dati alterati, trasferimenti persi e rifiutati. Questa parte dell'emulatore non è nel repository, perché ha bisogno di una copia del codice dell'unità.
+
+## Dove sta che cosa
+
+| File | Che cos'è |
+|---|---|
+| `aa/aap.c` | Protocollo Android Auto |
+| `aa/aa_tls.c`, `aa/tls/` | TLS 1.2, parti di Mbed TLS 2.28 con piccole modifiche |
+| `aa/app.c` | Finestra, thread, video, suono, rapporto |
+| `aa/aadrv.h` | Che cosa capisce il driver `AAD1:` |
+| `samples/aadrv/` | Il driver USB |
+| `samples/aa_usb/`, `samples/aa_run/` | Prova del cavo e programma principale |
+| `decoder/` | Decoder H.264, ora anche con CAVLC e i colori dichiarati nel video |
+
+Se la connessione cade, il telefono può sapere perché. Subito dopo, senza riavviarlo: `adb logcat -d`. Può contenere dati personali: condividi solo le righe su Android Auto.

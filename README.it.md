@@ -1,0 +1,100 @@
+# Windows CE su MIPS: un punto di partenza
+
+*[English](README.md)*
+
+Scrivi i tuoi programmi per vecchie autoradio e altri dispositivi con **Windows CE 6 su un processore MIPS a 32 bit**, da un normale computer Mac o Linux. Senza SDK Microsoft e senza macchina virtuale.
+
+È quello che è rimasto, in senso buono, dal lavoro per portare CarPlay sull'unità di fabbrica di una Hyundai Santa Fe Sport del 2015. **Non è un'app CarPlay pronta e non installa nulla.** È la parte che non dipende da quella singola auto.
+
+![L'esempio della finestra nell'emulatore](docs/window.png)
+
+## Questo fork: Android Auto via USB (sperimentale)
+
+Android Auto via cavo, senza dongle, per una sola unità: Renault MediaNav Evolution, software 9.1.3. In auto parte e mostra immagini vere, ma **perde ancora la connessione**. Stato, punti aperti, prove e ciò che abbiamo imparato sullo stack USB: **[docs/ANDROID_AUTO.it.md](docs/ANDROID_AUTO.it.md)**. Solo ad auto parcheggiata.
+
+Di nuovo qui: `aa/` (protocollo, TLS, programma), `samples/aadrv` (driver USB), `samples/aa_usb` (prova del cavo), `samples/aa_run` (il programma), e in `decoder/` il supporto a CAVLC e ai colori. A differenza del progetto originale, questo fork contiene un driver USB con indirizzi fissi. Controlla che il software sia proprio quella versione e su ogni altra si rifiuta di partire.
+
+Nessun certificato e nessuna chiave privata sono inclusi. `aa/tls` contiene parti di [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 2.28 con piccole modifiche, con la loro licenza (`aa/tls/LICENSE`). Android Auto è un marchio di Google LLC; questo progetto non ha nulla a che fare con Google o Renault.
+
+## Che cosa c'è dentro
+
+| Cartella | Che cos'è |
+|---|---|
+| `build.sh`, `tools/celd.py` | Compila con un normale clang. `celd.py` è un piccolo linker che scrive programmi e DLL per Windows CE |
+| `include/`, `ordinals/` | Le funzioni di Windows CE che puoi chiamare, dichiarate senza alcun SDK |
+| `samples/` | `hello`, `window` (una pagina con un pulsante), `sysinfo` (esplora la tua unità, sola lettura), `hello_dll`, `play264` (riproduce un video) |
+| `decoder/` | Un decoder H.264 in C con parti MIPS scritte a mano, per le unità il cui chip video non regge il flusso |
+| `carplay/` | I messaggi di un dongle CarPlay Carlinkit, vedi [docs/CARPLAY.md](docs/CARPLAY.md) |
+| `tools/cerun.py` | Esegue prima il tuo programma sul computer |
+| `tools/scan.py` | Legge i binari della tua unità per trovare dove agganciarsi |
+| `reference/` | Appunti su sistema, USB, video e integrazione |
+| `tools/peinfo.py`, `tools/hive.py` | Guardano dentro programmi e file di registro della tua unità |
+
+I documenti del progetto originale in `docs/` e `reference/` sono in inglese.
+
+## Va bene per la tua unità?
+
+Copia un `.exe` o una `.dll` dall'unità al computer e chiedi:
+
+```bash
+python3 tools/peinfo.py IL_FILE.exe
+```
+
+Deve dire **MIPS (32 bit)** e **Windows CE**. Molte autoradio con Windows CE hanno invece un processore ARM. Per quelle le idee restano utili, ma lo script di compilazione e il codice MIPS no.
+
+## Per cominciare
+
+Su Mac serve LLVM da [Homebrew](https://brew.sh), perché il clang di Apple non sa fare MIPS:
+
+```bash
+brew install llvm
+```
+
+Su Debian o Ubuntu: `sudo apt install clang python3-venv`. Poi:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+```bash
+./build.sh
+```
+
+```bash
+.venv/bin/python tools/cerun.py build/hello.exe
+```
+
+Se finisce con `code 0`, copia `build/hello.exe` su una chiavetta USB e avvialo sull'unità. **Prima leggi [docs/SAFETY.md](docs/SAFETY.md).** La strada da lì a una vera app è in [docs/GUIDE.md](docs/GUIDE.md).
+
+**Come è arrivato il pulsante CarPlay nel menu dell'auto?** Tutta la storia, dal menu nascosto all'app installata, è in [docs/CASE_STUDY.md](docs/CASE_STUDY.md).
+
+**Vuoi farti guidare dalla tua AI?** Dalle [docs/FOR_YOUR_AI.md](docs/FOR_YOUR_AI.md) insieme a questo repository e chiedile di accompagnarti sulla tua unità, un passo alla volta. Le spiega il metodo e le regole di sicurezza.
+
+## Che cosa è stato provato e che cosa no
+
+Questa parte riguarda il progetto originale; per Android Auto vedi [docs/ANDROID_AUTO.it.md](docs/ANDROID_AUTO.it.md).
+
+- **Su un'unità vera** (Windows CE 6, Alchemy Au1300): programmi e DLL di questo compilatore e linker, il decoder e i messaggi del dongle, tutti come parte di un'app più grande che funziona in quell'auto.
+- **Solo nell'emulatore:** gli esempi esattamente in questa forma. Sono stati ripuliti per la pubblicazione e da allora non sono più stati su un'unità vera.
+- **Su nessun'altra unità**, oltre alla Renault di questo fork. La tua può comportarsi diversamente. Se provi, racconta com'è andata, bene o male.
+
+Il decoder dà le stesse immagini di ffmpeg, bit per bit. `decoder/test.sh` lo controlla su video generati (serve ffmpeg).
+
+## Che cosa manca di proposito
+
+- Tutto ciò che appartiene al costruttore dell'auto: nessun programma, dump, firmware o immagine.
+- Nel progetto originale: il codice che si aggancia al software di fabbrica, il driver USB e l'installatore, perché hanno indirizzi fissi di una sola versione. Su un'altra versione potrebbero toglierti la radio o la telecamera posteriore. Come funziona è descritto nel [case study](docs/CASE_STUDY.md).
+- Tutto ciò che serve ad aggirare l'autenticazione di Apple. Quella parte la fa un dongle CarPlay, comprato regolarmente, che resta intatto.
+
+**Quando chiedi aiuto, non pubblicare nemmeno i file della tua unità.** Appartengono al costruttore, e i registri di un navigatore possono contenere dove vivi e dove vai.
+
+## Riconoscimenti
+
+- Il progetto originale è [cluth17/window-ce-mips-carplay-starter](https://github.com/cluth17/window-ce-mips-carplay-starter).
+- I messaggi di Android Auto sono stati imparati dai progetti aperti [aasdk](https://github.com/opencardev/aasdk) e [openauto-prodigy](https://github.com/mrmees/openauto-prodigy). Il codice qui è nuovo.
+- Il protocollo del dongle è stato imparato da [node-CarPlay](https://github.com/rhysmorgan134/node-CarPlay) e [pycarplay](https://github.com/electric-monk/pycarplay). Il codice qui è nuovo.
+- I valori iniziali in `decoder/h264_tables.h` sono quelli dello standard H.264, letti da una compilazione di ffmpeg invece che copiati a mano dal PDF.
+- Emulazione: [Unicorn](https://www.unicorn-engine.org).
+- Gran parte del codice è stata scritta da Claude, l'AI di Anthropic, e provata da una persona in un'auto parcheggiata.
+
+Licenza MIT, vedi [LICENSE](LICENSE). Nessuna garanzia: lo fai sul tuo dispositivo e a tuo rischio. Windows, CarPlay, Hyundai e gli altri nomi appartengono ai rispettivi proprietari, che non hanno nulla a che fare con questo progetto.
