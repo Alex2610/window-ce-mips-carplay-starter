@@ -120,7 +120,9 @@ static int accessory(void) {
     r = ctl(0x40, 53, 0, NULL, 0, NULL, 0); sayx("AOA, avvio", r);                /* the phone may be gone before it answers: not an error */
     return 1;
 }
-static u32 longest_out, written, wait_max, t_wait;
+static u32 longest_out, written, wait_max, t_wait, w10, freq, vbytes;
+/* counter ticks -> hundredths of a millisecond. Sums of raw ticks overflow after a few minutes */
+static u32 cms(u32 d) { return freq < 1000 ? 0 : d > 40000000u ? d / (freq / 1000) * 100 : d * 100 / (freq / 1000); }
 static u32 uneven; static volatile u32 out_since; static volatile int out_dead; static AadKick kk; static u32 stuck;
 static int send1(const u8 *d, u32 n) {
     u32 r[2] = {0, 0};
@@ -147,10 +149,10 @@ static void on_video(void *u, const u8 *d, u32 n) {
     u32 i = q_in % SLOTS;
     if (q_in - q_out >= SLOTS) { lost++; aap_shown(aa); return; }
     if (slot[i].cap < n) { if (slot[i].d) VirtualFree(slot[i].d, 0, MEM_RELEASE); slot[i].cap = (n + 65535) & ~65535u; slot[i].d = VirtualAlloc(NULL, slot[i].cap + 8192, MEM_COMMIT, PAGE_READWRITE); if (!slot[i].d) { slot[i].cap = 0; lost++; aap_shown(aa); return; } }
-    memcpy(slot[i].d, d, n); slot[i].n = n; slot[i].t = clk();
+    vbytes += n; memcpy(slot[i].d, d, n); slot[i].n = n; slot[i].t = clk();
     EnterCriticalSection(&cs_q); q_in++; LeaveCriticalSection(&cs_q); SetEvent(ev);
 }
-static H264 *dec; static u32 pics, errs, t_dec, t_show, freq, shown_id[(PW / 16) * (PH / 16) * 4];
+static H264 *dec; static u32 shown, last_shown, pics, errs, t_dec, t_show, shown_id[(PW / 16) * (PH / 16) * 4];
 static void show(const H264Pic *p) {
     const u32 *id = h264_ids(dec); u32 *o = shown_id; int x, y, w = p->w / 16, h = p->h / 16, x0 = 99, x1 = -1, y0 = 99, y1 = -1;
     for (y = 0; y < h; y++) for (x = 0; x < w; x++, id += 4, o += 4)            /* same number = same pixels: only the rest is converted */
@@ -164,15 +166,21 @@ static void pictures(void) {
             if (k < n && !(k + 3 <= n && !d[k] && !d[k + 1] && d[k + 2] == 1)) continue;
             if (s) {
                 u32 e = k, a = clk(); int r; while (e > s && !d[e - 1]) e--;
-                r = e > s ? h264_nal(dec, d + s, (int)(e - s)) : 0; t_dec += clk() - a;
+                r = e > s ? h264_nal(dec, d + s, (int)(e - s)) : 0; t_dec += cms(clk() - a);
                 if (r < 0 && errs++ < 5) sayn("decoder, errore", r);
                 if (r == 1) { static int colour; pics++; ready = 1; if (h264_colour(dec) != colour) { colour = h264_colour(dec); y2r_init_colour(colour); memset(shown_id, 0, sizeof shown_id); } }
             }
             s = k + 3; k += 2;
         }
         if (ready && phase != P_VIDEO && phase != P_END) { RECT all = {0, 0, PW, PH}; HANDLE b = CreateSolidBrush(0); phase = P_VIDEO; say("prima immagine"); sayn("colori (1 = gamma piena, 2 = BT.709)", h264_colour(dec)); FillRect(dc, &all, b); DeleteObject(b); }
-        if (ready && !behind && phase == P_VIDEO) { u32 a = clk(); show(h264_pic(dec)); t_show += clk() - a; }
-        if (freq >= 1000) { u32 w = clk() - slot[i].t; t_wait += w; w /= freq / 1000; if (w > wait_max) wait_max = w; }
+        /* A phone that is faster than the decoder keeps the queue full for as long as the picture moves. "Skip while behind" alone then shows nothing at all, so: never skip for long */
+#ifdef AA_OLD_SKIP
+        if (ready && !behind && phase == P_VIDEO) {
+#else
+        if (ready && phase == P_VIDEO && (!behind || now() - last_shown > 70)) {
+#endif
+            u32 a = clk(); show(h264_pic(dec)); t_show += cms(clk() - a); shown++; last_shown = now(); }
+        { u32 w = cms(clk() - slot[i].t); t_wait += w; if (w / 100 > wait_max) wait_max = w / 100; if (w / 100 > w10) w10 = w / 100; }
         EnterCriticalSection(&cs_q); q_out++; LeaveCriticalSection(&cs_q);
         if (aa && !over) aap_shown(aa);
     }
@@ -359,7 +367,14 @@ static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
     if (m == WM_LBUTTONUP && down) { down = 0; corner = 0; aap_touch(aa, x, y, AAP_TOUCH_UP); return 0; }
     return DefWindowProcW(h, m, wp, lp);
 }
-static void average(const char *s, u32 t, u32 n) { if (n && freq >= 1000) sayn(s, (t / n) * 100 / (freq / 1000)); }
+static void average(const char *s, u32 t, u32 n) { if (n) sayn(s, t / n); }
+/* one line in the report for every 10 seconds: only there it shows whether the phone sends little or we are slow */
+static void every10(void) {
+    static u32 t0, p, s, b, d, sh, a; u32 t = now(); if (!t0) t0 = t; if (t - t0 < 10000) return;
+    rpt_u((t - t_begin) / 1000); rpt_s(" s: arrivate "); rpt_u(pics - p); rpt_s(" mostrate "); rpt_u(shown - s); rpt_s(" video KB "); rpt_u((vbytes - b) >> 10); rpt_s(" tutto KB "); rpt_u((ring_n - a) >> 10);
+    rpt_s(" decodifica ms "); rpt_u((t_dec - d) / 100); rpt_s(" schermo ms "); rpt_u((t_show - sh) / 100); rpt_s(" attesa max ms "); rpt_u(w10); rpt_nl();
+    t0 = t; p = pics; s = shown; b = vbytes; d = t_dec; sh = t_show; a = ring_n; w10 = 0;
+}
 
 int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     WCHAR me[MAX_PATH]; WNDCLASSW wc; BITMAPINFO565 bi; HANDLE bmp, th; LARGE q; MSG m; void *mem; int i, last = -1, gone = 0, saved = 0, away = 0; u32 ping = 0, ended = 0, look = 0, det = 0; DWORD tid;
@@ -380,7 +395,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 10 (" __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 11 (" __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say("memoria finita"); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -399,6 +414,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
         while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
         if (phase != P_END) {
             pictures();
+            if (phase == P_VIDEO) every10();
             if (aa && !over && now() - ping > 1500) { ping = now(); aap_ping(aa); }
             if (corner && now() - corner > 3000) { corner = 0; quit = 1; }
             if (now() - t_begin > AA_MINUTES * 60000u) quit = 1;
@@ -407,7 +423,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
                 u32 r = 0; phase = P_END; if (usb != INVALID_HANDLE_VALUE) { io(AAD_RELEASE, NULL, 0, &r, 4, NULL); sayn("pipe rilasciate, trasferimenti rimasti", r); }
                 quit = 1; if (th) WaitForSingleObject(th, 5000);
                 sound_off();
-                if (written) { sayn("immagini", pics); sayn("errori del decoder", errs); sayn("immagini perse", lost); sayn("blocchi ricalcolati e giusti", aa_tls_second_ok); sayn("blocchi rovinati e RIPARATI", aa_tls_mended); sayn("scritture USB", written); sayn("scritture non multiple di 4", uneven); sayn("scritture sbloccate da noi", kk.saved[0]); sayn("letture sbloccate da noi", kk.saved[1]); sayn("scritture perse e riagganciate", kk.linked[0]); sayn("letture perse e riagganciate", kk.linked[1]); sayn("scritture ferme oltre 60 ms", kk.stood); if (kk.stood) queue_say(); sayn("scritture ferme oltre 300 ms", stuck); sayn("coda di lettura, massimo", b_most); sayn("scrittura piu' lunga, ms", longest_out); sayn("attesa massima di un'immagine, ms", wait_max); average("attesa media di un'immagine, centesimi di ms", t_wait, pics); sayn("blocchi rovinati, usati lo stesso", aa_tls_damaged); sayn("blocchi ricevuti, KB", ring_n >> 10); average("decodifica, centesimi di ms", t_dec, pics); average("schermo, centesimi di ms", t_show, pics); sayn("pezzi audio saltati", snd[0].dropped + snd[1].dropped + snd[2].dropped); }
+                if (written) { sayn("immagini", pics); sayn("immagini mostrate", shown); sayn("errori del decoder", errs); sayn("immagini perse", lost); sayn("blocchi ricalcolati e giusti", aa_tls_second_ok); sayn("blocchi rovinati e RIPARATI", aa_tls_mended); sayn("scritture USB", written); sayn("scritture non multiple di 4", uneven); sayn("scritture sbloccate da noi", kk.saved[0]); sayn("letture sbloccate da noi", kk.saved[1]); sayn("scritture perse e riagganciate", kk.linked[0]); sayn("letture perse e riagganciate", kk.linked[1]); sayn("scritture ferme oltre 60 ms", kk.stood); if (kk.stood) queue_say(); sayn("scritture ferme oltre 300 ms", stuck); sayn("coda di lettura, massimo", b_most); sayn("scrittura piu' lunga, ms", longest_out); sayn("attesa massima di un'immagine, ms", wait_max); average("attesa media di un'immagine, centesimi di ms", t_wait, pics); sayn("blocchi rovinati, usati lo stesso", aa_tls_damaged); sayn("blocchi ricevuti, KB", ring_n >> 10); average("decodifica, centesimi di ms", t_dec, pics); average("schermo, centesimi di ms", t_show, shown); sayn("pezzi audio saltati", snd[0].dropped + snd[1].dropped + snd[2].dropped); }
                 if (usb != INVALID_HANDLE_VALUE) {
                     static u32 g[1 + 24 * 5]; if (io(AAD_LOG, NULL, 0, g, sizeof g, NULL)) { u32 k, z = g[0] < 24 ? g[0] : 24; EnterCriticalSection(&cs_log); for (k = 0; k < z; k++) { AadProbe *p = (AadProbe *)(g + 1) + k; rpt_s("probe "); rpt_x(p->ids); rpt_s(" if "); rpt_u(p->ifnum); rpt_s(" classe "); rpt_x(p->cls); rpt_s(" ep "); rpt_u(p->eps); rpt_s(" punti "); rpt_u(p->score); rpt_nl(); } LeaveCriticalSection(&cs_log); }
                 }

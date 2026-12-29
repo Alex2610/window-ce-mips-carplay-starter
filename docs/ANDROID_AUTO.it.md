@@ -2,24 +2,24 @@
 
 *[English](ANDROID_AUTO.md)*
 
-Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: parte e mostra immagini vere, ma perde ancora la connessione.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
+Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: la connessione regge, l'immagine nell'ultima prova era troppo lenta e manca ancora molto.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
 
 Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, una porta USB, stack Jungo USBware), con un Samsung Galaxy S25.
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (29 dicembre 2026, versione 10)
+## Stato (29 dicembre 2026, versione 11)
 
 | Parte | Stato |
 |---|---|
 | Collegamento USB e passaggio in modo accessorio | Funziona in auto |
 | Lo scollegamento viene visto e la chiavetta funziona di nuovo | Funziona in auto |
 | TLS e certificato | Accettati dal telefono |
-| Video 800×480 | Funziona in auto, fino a 267 immagini, nessun errore del decoder |
-| Dati alterati in arrivo | Trovati e riparati, 10 su 10 in due sessioni. Causa probabile, non dimostrata |
-| Connessione stabile | **No.** Le sessioni sono finite dopo 3 KB - 4,5 MB. La versione 10 ha un rimedio probabile, **non ancora provato in auto** |
+| Video 800×480 | Funziona in auto, nessun errore del decoder. **Quasi ferma nella versione 10** con la mappa in movimento: le immagini venivano decodificate ma non mostrate. Corretto nella versione 11, non ancora provata in auto |
+| Dati alterati in arrivo | Trovati e riparati, tutti (37 nella sessione più lunga). Il progetto originale ha visto lo stesso difetto su un'altra unità |
+| Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore, non confermato in auto |
-| Suono via USB | I dati arrivano, mai sentito. La musica via Bluetooth funziona in parallelo |
+| Suono via USB | I dati arrivano, mai sentito. La musica via Bluetooth funziona se il Bluetooth viene scelto come sorgente prima di avviare il programma |
 | Microfono | Non scritto. Il canale si apre e resta muto |
 
 ## Che cosa manca
@@ -28,7 +28,7 @@ Per dire che funziona:
 
 1. Una sessione di 30 minuti senza cadute.
 2. Il tocco confermato in auto.
-3. Meno ritardo (circa 150 ms in media, compreso il blocco alla fine di quella sessione).
+3. Un'immagine che stia dietro alla mappa in movimento.
 
 Per l'uso quotidiano:
 
@@ -82,6 +82,7 @@ Regole: auto parcheggiata, motore acceso (all'aperto) o caricabatterie, **spegne
 | `scrittura USB, esito: c` | Una scrittura è scaduta (5 s) |
 | `coda del controller, stato` | Lo stato della coda del controller. Bit 7 acceso: sta provando, il telefono rifiuta |
 | `scritture non multiple di 4` | Dovrebbero essere 3, tutte all'inizio |
+| `... s: arrivate ... mostrate ...` | Una riga ogni 10 secondi: immagini arrivate e mostrate, KB di video e totali, tempo di decodifica e di schermo |
 | `distacco ricevuto` | L'unità ha visto che il telefono è stato scollegato |
 
 ## Che cosa abbiamo imparato su USBware 9.1.3
@@ -94,7 +95,9 @@ Tutti gli indirizzi valgono solo per questa versione. Il driver confronta le pri
 
 **Il byte rovinato.** Cinque blocchi alterati su cinque avevano un solo byte sbagliato: il primo dell'ultima parola di 32 bit incompleta del trasferimento. La ragione probabile è che il controller trattiene quell'ultimo pezzo finché la sua memoria non viene letta, e la prima lettura vede ancora il valore vecchio. Per i dati in arrivo il programma ricava i bit cambiati dalla differenza fra i due codici GCM, li ripara e ricontrolla tutto il blocco.
 
-**Perché cade la connessione (ipotesi).** Lo stesso può succedere ai dati che mandiamo. Il telefono non può ripararli, chiude il TLS e non accetta più dati: la coda del controller resta allora a `80278c81`, attiva, in stato PING, senza errori. Simulando questo difetto nell'emulatore, la versione 9 si ferma come in auto. La versione 10 allunga ogni messaggio cifrato a un multiplo di 4 byte con un campo protobuf sconosciuto (2047), e arriva in fondo.
+Il progetto originale descrive la stessa cosa per il suo dongle, su un'unità con lo stesso tipo di processore e di stack USB: circa 1 immagine su 100 arrivava con l'ultimo byte sbagliato ([CARPLAY.md](CARPLAY.md)).
+
+**Perché cadeva la connessione.** Lo stesso può succedere ai dati che mandiamo. Il telefono non può ripararli, chiude il TLS e non accetta più dati: la coda del controller resta allora a `80278c81`, attiva, in stato PING, senza errori. Simulando questo difetto nell'emulatore, la versione 9 si ferma come in auto. La versione 10 allunga ogni messaggio cifrato a un multiplo di 4 byte con un campo protobuf sconosciuto (2047), e arriva in fondo; in auto ha funzionato per 145 MB senza una scrittura bloccata. Il quadro torna, ma al telefono non è mai stata chiesta conferma.
 
 **Controllo allentato.** Un blocco di video o suono che resta alterato viene usato lo stesso, senza controllo di integrità. È una scelta adatta a un cavo nella propria auto, non a una rete. I messaggi di controllo non vengono mai accettati così. Vedi `aa/tls/library/ssl_msg.c`.
 

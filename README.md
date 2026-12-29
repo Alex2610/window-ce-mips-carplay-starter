@@ -10,7 +10,7 @@ This is what was left over, in a good way, from getting CarPlay onto the factory
 
 ## This fork: Android Auto over USB (experimental)
 
-Wired Android Auto without a dongle for one unit: Renault MediaNav Evolution, software 9.1.3. In the car it starts and shows real pictures; **it still loses the connection**. Status, open points, tests and what we learned about the USB stack: **[docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md)**. Only in a parked car.
+Wired Android Auto without a dongle for one unit: Renault MediaNav Evolution, software 9.1.3. In the car it starts, shows real pictures and keeps the connection; **it is not ready for use**. Status, open points, tests and what we learned about the USB stack: **[docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md)**. Only in a parked car.
 
 New here: `aa/` (protocol, TLS, program), `samples/aadrv` (USB driver), `samples/aa_usb` (cable test), `samples/aa_run` (the program), and CAVLC and colour support in `decoder/`. Unlike the original project, this fork does contain a USB driver with fixed addresses. It checks for that one software version and refuses to start on any other.
 

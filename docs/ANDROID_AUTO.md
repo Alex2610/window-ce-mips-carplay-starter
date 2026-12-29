@@ -2,24 +2,24 @@
 
 *[Italiano](ANDROID_AUTO.it.md)*
 
-Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: it starts and shows real pictures, and it still loses the connection.** Read [SAFETY.md](SAFETY.md) first.
+Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: the connection holds, the picture was far too slow in the last test, and a lot is still missing.** Read [SAFETY.md](SAFETY.md) first.
 
 Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, one USB port, Jungo USBware stack), with a Samsung Galaxy S25.
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (29 December 2026, version 10)
+## Status (29 December 2026, version 11)
 
 | Part | State |
 |---|---|
 | USB connection, switch to accessory mode | Works in the car |
 | Unplugging is noticed, the USB stick works again afterwards | Works in the car |
 | TLS and certificate | Accepted by the phone |
-| Video, 800×480 | Works in the car, up to 267 pictures, no decoder errors |
-| Damaged data that arrives | Found and repaired, 10 of 10 in two sessions. The cause is likely, not proven |
-| Stable connection | **No.** Sessions ended after 3 KB to 4.5 MB. Version 10 has a likely fix that has **not been in the car yet** |
+| Video, 800×480 | Works in the car, no decoder errors. **Hardly moved in version 10** while the map was moving: pictures were decoded but not shown. Fixed in version 11, not in the car yet |
+| Damaged data that arrives | Found and repaired, all of them (37 in the longest session). The original project saw the same fault on another unit |
+| Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator, not confirmed in the car |
-| Sound over USB | Data arrives, never heard. Music over Bluetooth works next to it |
+| Sound over USB | Data arrives, never heard. Music over Bluetooth works if Bluetooth is chosen as the source before the program starts |
 | Microphone | Not written. The channel opens and stays silent |
 
 ## Still to do
@@ -28,7 +28,7 @@ To call it working:
 
 1. A session of 30 minutes without a loss.
 2. Touch confirmed in the car.
-3. Less delay (about 150 ms on average, including the hang at the end of that session).
+3. A picture that keeps up with a moving map.
 
 For daily use:
 
@@ -82,6 +82,7 @@ Rules: car parked, engine running (outdoors) or a battery charger, **switch the 
 | `scrittura USB, esito: c` | A write ran out of time (5 s) |
 | `coda del controller, stato` | The controller's queue token. Bit 7 set: it is trying, the phone refuses |
 | `scritture non multiple di 4` | Should be 3, all at the beginning |
+| `... s: arrivate ... mostrate ...` | One line for every 10 seconds: pictures that arrived and were shown, KB of video and of everything, time for decoding and for the screen |
 | `distacco ricevuto` | The unit noticed that the phone was unplugged |
 
 ## What we learned about USBware 9.1.3
@@ -94,7 +95,9 @@ All addresses belong to this one version. The driver compares the first instruct
 
 **The spoiled byte.** Five damaged blocks out of five had one wrong byte: the first of the last, incomplete 32 bit word of the transfer. The likely reason is that the controller holds back that last piece until its memory is read, and the first read still sees the old value. For the data that arrives, the program finds the changed bits from the difference between the two GCM tags, repairs them and checks the whole block again.
 
-**Why the connection breaks (hypothesis).** The same thing can happen to what we send. The phone cannot repair it, ends TLS and takes no more data: the controller's queue then stands at `80278c81`, active, in PING state, without errors. With this fault simulated in the emulator, version 9 stops the way it does in the car. Version 10 fills every encrypted message to a multiple of 4 bytes with an unknown protobuf field (2047), and gets through.
+The original project describes the same thing for its dongle, on a unit with the same kind of processor and USB stack: about 1 of 100 pictures arrived with a wrong last byte ([CARPLAY.md](CARPLAY.md)).
+
+**Why the connection broke.** The same thing can happen to what we send. The phone cannot repair it, ends TLS and takes no more data: the controller's queue then stands at `80278c81`, active, in PING state, without errors. With this fault simulated in the emulator, version 9 stops the way it does in the car. Version 10 fills every encrypted message to a multiple of 4 bytes with an unknown protobuf field (2047), and gets through; in the car it ran for 145 MB without a stuck write. That fits, but the phone itself was never asked.
 
 **Relaxed check.** A block of video or sound that stays damaged is used anyway, without its integrity check. That is a choice for a cable in your own car, not for a network. Control messages are never accepted like that. See `aa/tls/library/ssl_msg.c`.
 

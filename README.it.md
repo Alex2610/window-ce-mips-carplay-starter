@@ -10,7 +10,7 @@ Scrivi i tuoi programmi per vecchie autoradio e altri dispositivi con **Windows 
 
 ## Questo fork: Android Auto via USB (sperimentale)
 
-Android Auto via cavo, senza dongle, per una sola unità: Renault MediaNav Evolution, software 9.1.3. In auto parte e mostra immagini vere, ma **perde ancora la connessione**. Stato, punti aperti, prove e ciò che abbiamo imparato sullo stack USB: **[docs/ANDROID_AUTO.it.md](docs/ANDROID_AUTO.it.md)**. Solo ad auto parcheggiata.
+Android Auto via cavo, senza dongle, per una sola unità: Renault MediaNav Evolution, software 9.1.3. In auto parte, mostra immagini vere e mantiene la connessione, ma **non è ancora pronto per l'uso**. Stato, punti aperti, prove e ciò che abbiamo imparato sullo stack USB: **[docs/ANDROID_AUTO.it.md](docs/ANDROID_AUTO.it.md)**. Solo ad auto parcheggiata.
 
 Di nuovo qui: `aa/` (protocollo, TLS, programma), `samples/aadrv` (driver USB), `samples/aa_usb` (prova del cavo), `samples/aa_run` (il programma), e in `decoder/` il supporto a CAVLC e ai colori. A differenza del progetto originale, questo fork contiene un driver USB con indirizzi fissi. Controlla che il software sia proprio quella versione e su ogni altra si rifiuta di partire.
 
