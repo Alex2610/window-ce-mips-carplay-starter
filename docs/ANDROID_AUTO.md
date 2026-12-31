@@ -2,20 +2,20 @@
 
 *[Italiano](ANDROID_AUTO.it.md)*
 
-Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: the connection holds, the picture was far too slow in the last test, and a lot is still missing.** Read [SAFETY.md](SAFETY.md) first.
+Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: the connection holds and the picture moves, with a noticeable delay. A lot is still missing.** Read [SAFETY.md](SAFETY.md) first.
 
 Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, one USB port, Jungo USBware stack), with a Samsung Galaxy S25.
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (29 December 2026, version 11)
+## Status (31 December 2026, version 12)
 
 | Part | State |
 |---|---|
 | USB connection, switch to accessory mode | Works in the car |
 | Unplugging is noticed, the USB stick works again afterwards | Works in the car |
 | TLS and certificate | Accepted by the phone |
-| Video, 800×480 | Works in the car, no decoder errors. **Hardly moved in version 10** while the map was moving: pictures were decoded but not shown. Fixed in version 11, not in the car yet |
+| Video, 800×480 | Works in the car, no decoder errors. In version 11 about 120 ms from arrival to screen, of which 24 ms decoding and 17 ms drawing. Version 12 avoids the queue and gives touch its own thread, not in the car yet |
 | Damaged data that arrives | Found and repaired, all of them (37 in the longest session). The original project saw the same fault on another unit |
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator, not confirmed in the car |
@@ -50,7 +50,7 @@ The phone only accepts a head unit with a certificate from Google's chain. `aa_r
 ./build.sh aadrv aa_usb aa_run play264
 ```
 
-The files are in `build/`. Values you can change with `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=4`, `AA_MINUTES=30`, `AA_NO_SOUND`.
+The files are in `build/`. Values you can change with `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=1`, `AA_MINUTES=30`, `AA_NO_SOUND`.
 
 ## Test
 
@@ -83,6 +83,7 @@ Rules: car parked, engine running (outdoors) or a battery charger, **switch the 
 | `coda del controller, stato` | The controller's queue token. Bit 7 set: it is trying, the phone refuses |
 | `scritture non multiple di 4` | Should be 3, all at the beginning |
 | `... s: arrivate ... mostrate ...` | One line for every 10 seconds: pictures that arrived and were shown, KB of video and of everything, time for decoding and for the screen |
+| `dal tocco all'immagine` | Time from a touch to the next picture that arrived after it |
 | `distacco ricevuto` | The unit noticed that the phone was unplugged |
 
 ## What we learned about USBware 9.1.3

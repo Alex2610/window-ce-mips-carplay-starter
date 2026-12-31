@@ -2,20 +2,20 @@
 
 *[English](ANDROID_AUTO.md)*
 
-Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: la connessione regge, l'immagine nell'ultima prova era troppo lenta e manca ancora molto.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
+Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: la connessione regge e l'immagine si muove, con un ritardo evidente. Manca ancora molto.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
 
 Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, una porta USB, stack Jungo USBware), con un Samsung Galaxy S25.
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (29 dicembre 2026, versione 11)
+## Stato (31 dicembre 2026, versione 12)
 
 | Parte | Stato |
 |---|---|
 | Collegamento USB e passaggio in modo accessorio | Funziona in auto |
 | Lo scollegamento viene visto e la chiavetta funziona di nuovo | Funziona in auto |
 | TLS e certificato | Accettati dal telefono |
-| Video 800×480 | Funziona in auto, nessun errore del decoder. **Quasi ferma nella versione 10** con la mappa in movimento: le immagini venivano decodificate ma non mostrate. Corretto nella versione 11, non ancora provata in auto |
+| Video 800×480 | Funziona in auto, nessun errore del decoder. Nella versione 11 circa 120 ms dall'arrivo allo schermo, di cui 24 ms di decodifica e 17 ms di disegno. La versione 12 evita la coda e dà al tocco un thread suo, non ancora provata in auto |
 | Dati alterati in arrivo | Trovati e riparati, tutti (37 nella sessione più lunga). Il progetto originale ha visto lo stesso difetto su un'altra unità |
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore, non confermato in auto |
@@ -50,7 +50,7 @@ Il telefono accetta solo un'unità con un certificato della catena di Google. `a
 ./build.sh aadrv aa_usb aa_run play264
 ```
 
-I file finiscono in `build/`. Valori modificabili con `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=4`, `AA_MINUTES=30`, `AA_NO_SOUND`.
+I file finiscono in `build/`. Valori modificabili con `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=1`, `AA_MINUTES=30`, `AA_NO_SOUND`.
 
 ## Provare
 
@@ -83,6 +83,7 @@ Regole: auto parcheggiata, motore acceso (all'aperto) o caricabatterie, **spegne
 | `coda del controller, stato` | Lo stato della coda del controller. Bit 7 acceso: sta provando, il telefono rifiuta |
 | `scritture non multiple di 4` | Dovrebbero essere 3, tutte all'inizio |
 | `... s: arrivate ... mostrate ...` | Una riga ogni 10 secondi: immagini arrivate e mostrate, KB di video e totali, tempo di decodifica e di schermo |
+| `dal tocco all'immagine` | Tempo da un tocco alla prima immagine arrivata dopo |
 | `distacco ricevuto` | L'unità ha visto che il telefono è stato scollegato |
 
 ## Che cosa abbiamo imparato su USBware 9.1.3

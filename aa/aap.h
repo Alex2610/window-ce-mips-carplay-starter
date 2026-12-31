@@ -10,7 +10,7 @@
 #define AAP_DPI 140
 #endif
 #ifndef AAP_VIDEO_UNACKED
-#define AAP_VIDEO_UNACKED 2                 /* pictures the phone may send before we have shown them. More only means more delay */
+#define AAP_VIDEO_UNACKED 1                 /* pictures the phone may send before we have shown them. More only means more delay */
 #endif
 enum { AAP_INPUT = 1, AAP_SENSOR, AAP_VIDEO, AAP_MEDIA, AAP_SPEECH, AAP_SYSTEM, AAP_MIC, AAP_CHANNELS };
 enum { AAP_IDLE, AAP_VERSION, AAP_TLS, AAP_DISCOVERY, AAP_RUNNING, AAP_ENDED };
