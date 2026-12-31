@@ -21,6 +21,9 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Touch | Works in the emulator. In the car touches were sent and followed by new pictures |
 | Sound over USB | Heard in the car with version 15, with interruptions. The program chooses the Bluetooth source, lifts the unit's media mute, plays on the first sound device and puts the old source back at the end. Only if MicomManager reports version 9.1.3.0210. Version 16 collects 250 ms of sound before it plays. Announced as spoken directions, sound is heard too (`samples/aa_sound`), and the radio is silent meanwhile |
 | Installing in the unit | Done in the car: all files written, ten factory programs compared and unchanged |
+| Floating button at power on, without a stick | Works in the car |
+| Rear camera | Works in the car: the button and Android Auto make room for it |
+| A second session without switching the unit off | Works in the car |
 | Microphone | Not written. The channel opens and stays silent |
 
 ## In the unit's memory, with a floating button
@@ -29,25 +32,23 @@ The English program calls the uninstaller `aa_remove.exe` and the check report `
 
 `aa_button.exe` started from the stick offers to copy Android Auto to `\Storage Card4\AndroidAuto`, and later to update or remove it. It writes only in that folder and asks first. Started from there it shows a small button above everything: a tap starts Android Auto, which waits for the phone. Drag it to move it, hold it for 3 seconds to close it. To have the button without starting anything by hand, put a copy of `aa_button.exe` named `ULC2_recovery.exe` next to the other files in the main folder of the stick: the unit runs a file of that name whenever a stick appears. Once the button is there, the stick can go.
 
-For a button that appears at power on, without a stick, `aa_button.exe` offers to write one more file: `\Storage Card\iTaskMgr.exe` (2.5 KB, `samples/aa_boot`). According to its code, `ULC_launcher.exe` of software 9.1.3 runs a file of that name at power on, and the factory left it empty. It hands over and ends at once, so it does not hold up the unit. After five starts in a row that did not last, the button stays away until it is installed again. A file of that name that is not ours is never touched. The file was written in the car; whether the unit runs it at power on is not confirmed yet.
+For a button that appears at power on, without a stick, `aa_button.exe` offers to write one more file: `\Storage Card\iTaskMgr.exe` (2.5 KB, `samples/aa_boot`). According to its code, `ULC_launcher.exe` of software 9.1.3 runs a file of that name at power on, and the factory left it empty. It hands over and ends at once, so it does not hold up the unit. After five starts in a row that did not last, the button stays away until it is installed again. A file of that name that is not ours is never touched. Confirmed in the car: the button appears at power on.
 
 **Uninstalling:** a copy of `aa_button.exe` named `aa_remove.exe`, started from the stick, removes the folder and `iTaskMgr.exe` after a question. It removes only files that we wrote.
 
 **Nothing is overwritten.** New files are created with `CREATE_NEW`, which Windows refuses when the name exists. On an update, only our own files are deleted first, recognised by the checksums in `installati.txt`. If the folder or `iTaskMgr.exe` is not ours, nothing is written there. Installing and uninstalling read ten factory programs before and after, compare their checksums and write the result to `aa_check.txt` on the stick.
 
-From there `aa_run.exe` ends by itself when the phone goes, gives up after ten minutes without a phone, has no time limit while a phone is connected, and leaves `aa_report.txt` in that folder. The phone is told that the car is parked at all times, so its own limits while driving do not work: do not operate it while driving. Emulator only so far.
+From there `aa_run.exe` ends by itself when the phone goes, gives up after ten minutes without a phone, has no time limit while a phone is connected, and leaves `aa_report.txt` in that folder. The phone is told that the car is parked at all times, so its own limits while driving do not work: do not operate it while driving.
 
-While the rear camera is on the screen (window `RVC WND`), Android Auto and the button hide themselves, and the music goes on. Emulator only so far: check it with the car standing before you rely on it.
+While the rear camera is on the screen (window `RVC WND`), Android Auto and the button hide themselves, and the music goes on. Confirmed in one car: check it in yours with the car standing before you rely on it.
 
 ## Still to do
 
-1. A session of 30 minutes without a loss, and the rear camera above everything of ours, both confirmed in the car.
-2. Start at power on confirmed in the car.
-3. A second session without switching the unit off, confirmed in the car.
-4. Spoken directions.
-5. Microphone for the assistant.
-6. Live next to the factory software: volume, calls, switching off.
-7. The real driving state of the car.
+1. A session of 30 minutes or more without a loss, with a report.
+2. Spoken directions.
+3. Microphone for the assistant.
+4. Live next to the factory software: volume, calls, switching off.
+5. The real driving state of the car.
 
 ## The certificate
 

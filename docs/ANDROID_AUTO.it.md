@@ -21,6 +21,9 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Tocco | Funziona nell'emulatore. In auto i tocchi sono stati inviati e seguiti da immagini nuove |
 | Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
 | Installazione nell'unità | Fatta in auto: tutti i file scritti, dieci programmi di fabbrica confrontati e invariati |
+| Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
+| Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
+| Una seconda sessione senza spegnere l'unità | Funziona in auto |
 | Microfono | Non scritto. Il canale si apre e resta muto |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
@@ -29,25 +32,23 @@ Il programma in inglese chiama il disinstallatore `aa_remove.exe` e il rapporto 
 
 `aa_button.exe` avviato dalla chiavetta propone di copiare Android Auto in `\Storage Card4\AndroidAuto`, e in seguito di aggiornarlo o rimuoverlo. Scrive solo in quella cartella e prima chiede. Avviato da lì mostra un piccolo pulsante sopra tutto il resto: un tocco avvia Android Auto, che aspetta il telefono. Si trascina per spostarlo e si tiene premuto 3 secondi per chiuderlo. Per avere il pulsante senza avviare niente a mano, metti una copia di `aa_button.exe` chiamata `ULC2_recovery.exe` accanto agli altri file nella cartella principale della chiavetta: l'autoradio esegue un file con quel nome ogni volta che compare una chiavetta. Quando il pulsante c'è, la chiavetta si può togliere.
 
-Per avere il pulsante all'accensione, senza chiavetta, `aa_button.exe` propone di scrivere un altro file: `\Storage Card\iTaskMgr.exe` (2,5 KB, `samples/aa_boot`). Secondo il suo codice, `ULC_launcher.exe` del software 9.1.3 esegue all'accensione un file con quel nome, che la fabbrica non ha messo. Il file passa la mano e termina subito, quindi non trattiene l'autoradio. Dopo cinque avvii di fila finiti male il pulsante non si presenta più, finché non viene reinstallato. Un file con quel nome che non è nostro non viene mai toccato. In auto il file è stato scritto; che l'autoradio lo esegua all'accensione non è ancora confermato.
+Per avere il pulsante all'accensione, senza chiavetta, `aa_button.exe` propone di scrivere un altro file: `\Storage Card\iTaskMgr.exe` (2,5 KB, `samples/aa_boot`). Secondo il suo codice, `ULC_launcher.exe` del software 9.1.3 esegue all'accensione un file con quel nome, che la fabbrica non ha messo. Il file passa la mano e termina subito, quindi non trattiene l'autoradio. Dopo cinque avvii di fila finiti male il pulsante non si presenta più, finché non viene reinstallato. Un file con quel nome che non è nostro non viene mai toccato. Confermato in auto: il pulsante compare all'accensione.
 
 **Disinstallare:** una copia di `aa_button.exe` chiamata `aa_rimuovi.exe`, avviata dalla chiavetta, rimuove la cartella e `iTaskMgr.exe` dopo aver chiesto. Toglie solo i file scritti da noi.
 
 **Niente viene sovrascritto.** I file nuovi vengono creati con `CREATE_NEW`, che Windows rifiuta se il nome esiste già. In un aggiornamento vengono prima cancellati solo i nostri file, riconosciuti dalle somme di controllo in `installati.txt`. Se la cartella o `iTaskMgr.exe` non sono nostri, lì non viene scritto niente. Installazione e disinstallazione leggono dieci programmi di fabbrica prima e dopo, confrontano le somme di controllo e scrivono il risultato in `aa_controllo.txt` sulla chiavetta.
 
-Da lì `aa_run.exe` si chiude da solo quando il telefono viene staccato, rinuncia dopo dieci minuti senza telefono, non ha limite di tempo con il telefono collegato e lascia `aa_report.txt` in quella cartella. Al telefono viene detto sempre che l'auto è parcheggiata, quindi i suoi blocchi durante la guida non funzionano: non usarlo guidando. Per ora provato solo nell'emulatore.
+Da lì `aa_run.exe` si chiude da solo quando il telefono viene staccato, rinuncia dopo dieci minuti senza telefono, non ha limite di tempo con il telefono collegato e lascia `aa_report.txt` in quella cartella. Al telefono viene detto sempre che l'auto è parcheggiata, quindi i suoi blocchi durante la guida non funzionano: non usarlo guidando.
 
-Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il pulsante si nascondono e la musica continua. Per ora provato solo nell'emulatore: controllalo da fermo prima di farci affidamento.
+Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il pulsante si nascondono e la musica continua. Confermato su una sola auto: controllalo nella tua, da fermo, prima di farci affidamento.
 
 ## Che cosa manca
 
-1. Una sessione di 30 minuti senza cadute, e la retrocamera sopra a tutto ciò che è nostro: entrambe da confermare in auto.
-2. L'avvio all'accensione, da confermare in auto.
-3. Una seconda sessione senza spegnere l'unità, da confermare in auto.
-4. Le indicazioni vocali.
-5. Microfono per l'assistente.
-6. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
-7. Lo stato di guida reale dell'auto.
+1. Una sessione di 30 minuti o più senza cadute, con un rapporto.
+2. Le indicazioni vocali.
+3. Microfono per l'assistente.
+4. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
+5. Lo stato di guida reale dell'auto.
 
 ## Il certificato
 
