@@ -140,12 +140,9 @@ static int service_in(Aap *a, int ch, int id, const u8 *d, u32 n) {
         if (ch != AAP_VIDEO) return 0;
         w.p = b; wi(&w, 1, 1); wi(&w, 2, 0); return put(a, ch, 0x8008, b, w.p - b);
     }
-    if (ch == AAP_MIC) {
-        int on; if (id != 0x8005) return 0;
-        on = field(d, n, 1, 0) != 0; sayv(a, TR("il telefono vuole il microfono", "the phone wants the microphone"), on);
-        wi(&w, 1, 0); wi(&w, 2, 0); if (put(a, ch, 0x8006, b, w.p - b) < 0) return -1;
-        if (a->c.mic) a->c.mic(a->c.user, on);
-        return 0;
+    if (ch == AAP_MIC) {                                                      /* there is no microphone yet: it opens and stays silent */
+        if (id != 0x8005) return 0;
+        wi(&w, 1, 0); wi(&w, 2, 0); return put(a, ch, 0x8006, b, w.p - b);
     }
     if (id == 0x8001) { c->session = (u32)field(d, n, 1, 0); sayv(a, TR("flusso avviato, canale", "stream started, channel"), ch); if (ch != AAP_VIDEO) a->c.audio(a->c.user, ch, 0, 0); return 0; }
     if (id == 0x8007) {
@@ -212,22 +209,6 @@ void aap_touch(Aap *a, int x, int y, int action) {
 }
 void aap_shown(Aap *a) { u8 b[16]; W w = {b, b + 16}; if (a->state != AAP_RUNNING) return; wi(&w, 1, a->ch[AAP_VIDEO].session); wi(&w, 2, 1); put(a, AAP_VIDEO, 0x8004, b, w.p - b); }
 void aap_ping(Aap *a) { if (a->state == AAP_RUNNING) puti(a, 0, 11, (u64)a->c.ms(a->c.user) * 1000); }
-/* Sound has no room for the filling that put() adds: the phone would play it. In two pieces the length comes out right by itself: 8 + 29 + 4 + 29 + 10 + samples. Both go in one transfer */
-void aap_mic(Aap *a, const void *samples, u32 n) {
-    u32 len = n + 10, half = len / 2 & ~3u, i, at = 0, on; const u8 *o; u64 t; int r = 0;
-    if (a->state != AAP_RUNNING || !a->up || !a->ch[AAP_MIC].open || !n || n > 4096 - 80 || n & 3) return;
-    a->c.lock(a->c.user, 1);
-    t = (u64)a->c.ms(a->c.user) * 1000; a->msg[0] = a->msg[1] = 0; for (i = 0; i < 8; i++) a->msg[2 + i] = (u8)(t >> (56 - 8 * i)); memcpy(a->msg + 10, samples, n);
-    for (i = 0; i < 2 && !r; i++) {
-        u8 *f = a->frame + at; u32 k = i ? len - half : half, h = i ? 4 : 8;
-        if ((r = aa_tls_encrypt(a->tls, a->msg + (i ? half : 0), k, &o, &on)) < 0) break;
-        f[0] = AAP_MIC; f[1] = (u8)(8 | (i ? 2 : 1)); f[2] = (u8)(on >> 8); f[3] = (u8)on; if (!i) { f[4] = f[5] = 0; f[6] = (u8)(len >> 8); f[7] = (u8)len; }
-        memcpy(f + h, o, on); at += h + on;
-    }
-    if (r >= 0) r = a->c.send(a->c.user, a->frame, at);
-    a->c.lock(a->c.user, 0);
-    if (r) fail(a, TR("microfono, invio non riuscito", "microphone, sending failed"), r);
-}
 int aap_music_asked(const Aap *a) { return a->asked; }
 void aap_music_lost(Aap *a) { u8 b[16]; W w = {b, b + 16}; if (a->state != AAP_RUNNING) return; wi(&w, 1, 3); wi(&w, 2, 1); put(a, 0, 19, b, w.p - b); }
 void aap_bye(Aap *a) { if (a->state == AAP_RUNNING) puti(a, 0, 15, 1); }
