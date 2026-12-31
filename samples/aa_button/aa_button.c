@@ -9,6 +9,7 @@
  * A copy with the name aa_rimuovi.exe or aa_remove.exe takes everything away again. */
 #include "wince.h"
 #include "../../aa/lang.h"
+#include "icon.h"
 
 #define DISK L"\\Storage Card4"
 #define HOME DISK L"\\AndroidAuto"
@@ -226,6 +227,21 @@ static void text(HANDLE dc, const WCHAR *s, int y, int h, int size, u32 rgb) {
     DrawTextW(dc, s, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE); SelectObject(dc, old); DeleteObject(n);
 }
 static void fill(HANDLE dc, int m, u32 rgb) { RECT r = {m, m, SIZE - m, SIZE - m}; HANDLE b = CreateSolidBrush(rgb); FillRect(dc, &r, b); DeleteObject(b); }
+/* the car, white on the given colour. Grey while Android Auto starts */
+static int picture(HANDLE dc, u32 rgb) {
+    static HANDLE mdc; static u32 *bits; int i;
+    if (!mdc) {
+        i32 bi[10]; HANDLE b, d = CreateCompatibleDC(dc); memset(bi, 0, sizeof bi); bi[0] = 40; bi[1] = SIZE; bi[2] = -SIZE; bi[3] = 32 << 16 | 1;
+        if (!d) return 0;
+        b = CreateDIBSection(d, bi, 0, (void **)&bits, NULL, 0); if (!b || !bits) { bits = NULL; return 0; }
+        SelectObject(d, b); mdc = d;
+    }
+    for (i = 0; i < SIZE * SIZE; i++) {
+        u32 a = i & 1 ? icon[i >> 1] & 15 : icon[i >> 1] >> 4, r = rgb & 255, g = rgb >> 8 & 255, b = rgb >> 16 & 255;
+        bits[i] = (r + (255 - r) * a / 15) << 16 | (g + (255 - g) * a / 15) << 8 | (b + (255 - b) * a / 15);
+    }
+    return BitBlt(dc, 2, 2, SIZE - 4, SIZE - 4, mdc, 2, 2, SRCCOPY);
+}
 static void go(void) {
     WCHAR p[MAX_PATH]; if (FindWindowW(L"StarterAA", NULL)) return;
     join(p, dir, L"aa_run.exe"); t_start = GetTickCount() | 1; InvalidateRect(wnd, NULL, FALSE); UpdateWindow(wnd);
@@ -236,8 +252,10 @@ static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
     if (m == WM_ERASEBKGND) return 1;
     if (m == WM_CLOSE) { over = 1; return 0; }
     if (m == WM_PAINT) {
-        PAINTSTRUCT ps; HANDLE dc = BeginPaint(h, &ps); fill(dc, 0, RGB(235, 238, 242)); fill(dc, 2, closing ? RGB(170, 40, 30) : t_start ? RGB(90, 96, 106) : RGB(28, 92, 160));
-        text(dc, closing ? L"X" : t_start ? L"..." : L"AA", 6, 42, 34, RGB(255, 255, 255)); text(dc, closing ? TR(L"chiudi", L"close") : L"auto", 46, 22, 15, RGB(215, 222, 232)); EndPaint(h, &ps); return 0;
+        PAINTSTRUCT ps; HANDLE dc = BeginPaint(h, &ps); fill(dc, 0, RGB(235, 238, 242));
+        if (closing || !picture(dc, t_start ? RGB(90, 96, 106) : RGB(28, 92, 160))) fill(dc, 2, closing ? RGB(170, 40, 30) : RGB(28, 92, 160));
+        if (closing) { text(dc, L"X", 6, 42, 34, RGB(255, 255, 255)); text(dc, TR(L"chiudi", L"close"), 46, 22, 15, RGB(215, 222, 232)); }
+        EndPaint(h, &ps); return 0;
     }
     if (m == WM_LBUTTONDOWN) { down = 1; moved = closing = 0; gx = x; gy = y; t_down = GetTickCount(); SetCapture(h); return 0; }
     if (m == WM_MOUSEMOVE && down) {

@@ -296,20 +296,40 @@ static int src_old = -1, src_set; static u32 src_at, src_look, voice_at;
  * over, and again whenever the phone starts to play */
 static void media_on(void) { static int told; int r = unit_tell(UNIT_MEDIA_MUTE, 0); if (told++ < 3) sayn(TR("audio multimediale riattivato", "media sound switched on again"), r); }
 static void voice_off(void) { if (voice) { voice = 0; unit_tell(UNIT_VOICE, 0); } }
+static int key_n, key_max, synced, retried; static u32 key_at, retry_at;
+static void music_direct(void) {
+    synced = 0;
+    if (unit_tell(UNIT_SOURCE, AA_SOURCE)) { src_set = 1; src_at = now(); src_was = AA_SOURCE; if (!retried) { retried = 1; retry_at = now(); } say(TR("sorgente audio: Bluetooth senza il menu, i tasti al volante non vanno", "sound source: Bluetooth without the menu, the keys on the wheel do not work")); }
+    else say(TR("sorgente audio: non cambiata (finestra o versione di MicomManager diversa)", "sound source: not changed (other window or version of MicomManager)"));
+}
 static void music_on(void) {
     int n = source_now(); if (AA_SOURCE < 0 || n < 0) return;
     src_was = n; may_speak = 1;
     if (n == AA_SOURCE) { media_on(); return; }
     if (n > 5) return;                                                          /* a call or the like: it could not be put back */
     voice_off(); sayn(TR("sorgente audio di prima", "sound source before"), n);
-    if (unit_tell(UNIT_SOURCE, AA_SOURCE)) { src_old = n; src_set = 1; src_at = now(); src_was = AA_SOURCE; say(TR("sorgente audio: chiesto il Bluetooth", "sound source: asked for Bluetooth")); }
-    else say(TR("sorgente audio: non cambiata (finestra o versione di MicomManager diversa)", "sound source: not changed (other window or version of MicomManager)"));
+    src_old = n; key_max = 4; if (unit_source_key()) { key_n = 1; key_at = now(); } else music_direct();
+}
+/* The source key goes from one source to the next, so it may take more than one press. Without the phone connected over Bluetooth the menu never gets there: then without the menu,
+ * and once more half a minute later, because after switching on Bluetooth takes longer than Android Auto */
+static void keys(void) {
+    int n;
+    if (key_n) {
+        n = source_now();
+        if (n == AA_SOURCE) { sayn(TR("sorgente cambiata dal menu, pressioni", "source changed by the menu, presses"), key_n); key_n = 0; synced = 1; src_set = 1; src_at = now(); src_was = n; }
+        else if (n > 5) key_n = 0;                                              /* a call: leave it */
+        else if (now() - key_at > 1600) { if (key_n < key_max && !(key_n == 3 && n == src_old) && unit_source_key()) { key_n++; key_at = now(); } else { key_n = 0; music_direct(); } }
+    } else if (retry_at && now() - retry_at > 30000) {
+        retry_at = 0;
+        if (src_set && !synced && source_now() == AA_SOURCE && src_old <= 5 && unit_tell(UNIT_SOURCE, src_old)) { src_was = src_old; src_at = 0; key_n = 1; key_max = 3; key_at = now() - 800; }
+    }
 }
 static void sources(void) {
     static int asked; static u32 told; int k = aa && !over ? aap_music_asked(aa) : asked, st = snd_started, n;
     if (AA_SOURCE < 0) return;
     snd_started = 0;
-    if (k != asked || (st & 1)) { asked = k; if (!src_at) music_on(); }
+    if (k != asked || (st & 1)) { asked = k; if (!src_at && !key_n) music_on(); }
+    keys();
     if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); }
     if (!src_at && now() - src_look > 300) {
         src_look = now(); n = source_now();
@@ -329,6 +349,11 @@ static void sources(void) {
 }
 static void source_back(void) {                                                 /* only if it is still the one we chose: the driver may have picked another */
     int n; voice_off(); n = source_now(); if (!src_set) return; src_set = 0; sayn(TR("sorgente audio alla fine", "sound source at the end"), n);
+    if (synced && n == AA_SOURCE && src_old <= 5) {                             /* the menu again, or it would believe in Bluetooth from now on */
+        int i, k; for (i = 0; i < 4 && n != src_old && n <= 5 && unit_source_key(); i++) for (k = 0; k < 16; k++) { int m; Sleep(100); m = source_now(); if (m != n) { n = m; Sleep(500); break; } }
+        if (n == src_old) { sayn(TR("sorgente rimessa dal menu", "source put back by the menu"), n); return; }
+        if (n >= 0 && n <= 5) n = AA_SOURCE;
+    }
     if (n == AA_SOURCE && src_old <= 5 && unit_tell(UNIT_SOURCE, src_old)) sayn(TR("sorgente audio rimessa", "sound source put back"), src_old);
 }
 static void sound_off(void) { int i, k; may_speak = 1; for (i = 0; i < 3; i++) if (snd[i].h) { waveOutReset(snd[i].h); for (k = 0; k < ABUF; k++) waveOutUnprepareHeader(snd[i].h, snd[i].hdr + k, sizeof(WAVEHDR)); waveOutClose(snd[i].h); snd[i].h = NULL; } }
@@ -525,7 +550,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 19 (", "Android Auto for MediaNav, version 19 (") __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 20 (", "Android Auto for MediaNav, version 20 (") __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);

@@ -16,15 +16,22 @@ static int source_now(void) {
 #define UNIT_SOURCE 100                         /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth */
 #define UNIT_VOICE 105                          /* 1: spoken directions start, 0: they end */
 #define UNIT_MEDIA_MUTE 139                     /* 1: media is silent (the unit does this when a USB player or an iPod pauses), 0: media can be heard */
-static int unit_tell(int what, int n) {
+static int unit_known(void) {
     static const WCHAR want[] = L"9.1.3.0210"; WCHAR v[16]; DWORD t = 0, l = sizeof v - 2; HKEY k; i32 e; int i;
-    HWND w = FindWindowW(L"MGRMCM", NULL);
-    if (!w || n < 0 || n > (what == UNIT_SOURCE ? 5 : 1) || (what != UNIT_SOURCE && what != UNIT_VOICE && what != UNIT_MEDIA_MUTE)) return 0;
     memset(v, 0, sizeof v);
     if (RegOpenKeyExW((HKEY)0x80000002u, L"LGE\\SystemInfo", 0, 0, &k)) return 0;
     e = RegQueryValueExW(k, L"VerMgrMcm", NULL, &t, v, &l); RegCloseKey(k);
     for (i = 0; !e && t == 1 && i < 11; i++) if (v[i] != want[i]) e = 1;
-    if (e || t != 1) return 0;
+    return !e && t == 1;
+}
+static int unit_tell(int what, int n) {
+    HWND w = FindWindowW(L"MGRMCM", NULL);
+    if (!w || n < 0 || n > (what == UNIT_SOURCE ? 5 : 1) || (what != UNIT_SOURCE && what != UNIT_VOICE && what != UNIT_MEDIA_MUTE)) return 0;
+    if (!unit_known()) return 0;
     return PostMessageW(w, 0x8064, (u32)what << 16 | 21u << 8 | 4, n);           /* 21 = AppMain, the menu */
 }
+/* The menu (AppMain) keeps its own idea of the source, and the keys on the steering wheel go by that. Change the source behind its back and the wheel stops working: the source
+ * key goes to "the one after the radio", which is on already, and next/previous look for a radio station. So the menu has to make the change. This is the message it gets
+ * when the source key is pressed: command 117 (a key), from 3 (MicomManager), key 3 (source). No other key is ever sent from here */
+static int unit_source_key(void) { HWND w = FindWindowW(L"AppMain", NULL); return w && unit_known() && PostMessageW(w, 0x8064, 117u << 16 | 3u << 8, 3); }
 #endif
