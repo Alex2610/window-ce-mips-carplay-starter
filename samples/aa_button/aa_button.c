@@ -1,6 +1,8 @@
 /* aa_button: a small button that floats above everything and starts Android Auto (aa_run.exe in the same folder). Drag it where you like, hold it for 3 seconds to close it.
  * Started from a stick it offers to copy Android Auto into the unit's own memory (\Storage Card4\AndroidAuto), to update what is there, or to remove it.
- * It writes only in that folder, and nothing starts by itself when the unit is switched on. */
+ * It writes only in that folder.
+ * The unit's own ULC_launcher.exe runs \MD\ULC2_recovery.exe whenever a stick appears. A copy of this program with that name on the stick shows the button without a question when the
+ * folder has the same files as the stick; only when they differ, or nothing is installed yet, it asks. */
 #include "wince.h"
 
 #define DISK L"\\Storage Card4"
@@ -41,6 +43,23 @@ static void remove_all(void) {
     for (i = 0; i < FILES; i++) { join(p, HOME L"\\", files[i]); if (there(p) && !DeleteFileW(p)) left++; }
     DeleteFileW(HOME L"\\aa_report.txt"); DeleteFileW(HOME L"\\aa_button.pos"); RemoveDirectoryW(HOME);
     ask(left ? L"Qualche file non si cancella. Spegni e riaccendi l'autoradio, poi riprova." : L"Android Auto rimosso dalla memoria dell'autoradio.", MB_OK);
+}
+static int camera(void) { HWND w = FindWindowW(L"RVC WND", NULL); return w && IsWindowVisible(w); }
+static int equal(const WCHAR *a, const WCHAR *b) {
+    u32 n = 0, m = 0, i; u8 *d = load(a, &n), *e = load(b, &m); int r = d && e && n == m; for (i = 0; r && i < n; i++) if (d[i] != e[i]) r = 0;
+    if (d) VirtualFree(d, 0, MEM_RELEASE);
+    if (e) VirtualFree(e, 0, MEM_RELEASE);
+    return r;
+}
+/* 1: done, 0: there is something to ask */
+static int by_itself(void) {
+    WCHAR a[MAX_PATH], b[MAX_PATH]; int i, here;
+    for (i = 0; i < 120 && !there(DISK L"\\NNG"); i++) Sleep(500);                 /* at power on the stick may be there before the unit's own memory */
+    here = there(HOME L"\\aa_button.exe") && there(HOME L"\\aa_run.exe");
+    for (i = 0; here && i < FILES; i++) { join(a, dir, files[i]); join(b, HOME L"\\", files[i]); if (there(a) && !equal(a, b)) here = 0; }
+    if (here) { start(HOME L"\\aa_button.exe"); return 1; }                       /* already running? Then the new one ends at once */
+    while (camera()) Sleep(200);                                                 /* no question above the picture of the rear camera */
+    return 0;
 }
 static void install(void) {
     WCHAR a[MAX_PATH], b[MAX_PATH]; ULARGE fr, to, al; int i, here = there(HOME L"\\aa_run.exe");
@@ -107,7 +126,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     p[0] = 0; GetModuleFileNameW(NULL, p, MAX_PATH); for (i = 0; p[i]; i++) if (p[i] == '\\') last = i;
     for (i = 0; i <= last; i++) dir[i] = p[i];
     dir[i] = 0;
-    if (!same(dir, HOME L"\\")) { install(); TerminateProcess(CE_CURPROC, 0); }
+    if (!same(dir, HOME L"\\")) { if (!same(p + last + 1, L"ULC2_recovery.exe") || !by_itself()) install(); TerminateProcess(CE_CURPROC, 0); }
     if (FindWindowW(CLASS, NULL)) TerminateProcess(CE_CURPROC, 0);               /* one is enough */
     W = GetSystemMetrics(SM_CXSCREEN); H = GetSystemMetrics(SM_CYSCREEN); pos.x = W - SIZE - 8; pos.y = H / 2 - SIZE / 2;
     join(p, dir, L"aa_button.pos"); d = load(p, &n);

@@ -24,7 +24,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 ## In the unit's memory, with a floating button
 
-`aa_button.exe` started from the stick offers to copy Android Auto to `\Storage Card4\AndroidAuto`, and later to update or remove it. It writes only in that folder and asks first. Started from there it shows a small button above everything: a tap starts Android Auto, which waits for the phone. Drag it to move it, hold it for 3 seconds to close it. Nothing starts by itself when the unit is switched on: `aa_button.exe` has to be started once.
+`aa_button.exe` started from the stick offers to copy Android Auto to `\Storage Card4\AndroidAuto`, and later to update or remove it. It writes only in that folder and asks first. Started from there it shows a small button above everything: a tap starts Android Auto, which waits for the phone. Drag it to move it, hold it for 3 seconds to close it. To have the button without starting anything by hand, put a copy of `aa_button.exe` named `ULC2_recovery.exe` next to the other files in the main folder of the stick: the unit runs a file of that name whenever a stick appears. Once the button is there, the stick can go.
 
 From there `aa_run.exe` ends by itself when the phone goes, gives up after ten minutes without a phone, has no time limit while a phone is connected, and leaves `aa_report.txt` in that folder. The phone is told that the car is parked at all times, so its own limits while driving do not work: do not operate it while driving. Emulator only so far.
 

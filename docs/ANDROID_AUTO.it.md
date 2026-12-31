@@ -24,7 +24,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
-`aa_button.exe` avviato dalla chiavetta propone di copiare Android Auto in `\Storage Card4\AndroidAuto`, e in seguito di aggiornarlo o rimuoverlo. Scrive solo in quella cartella e prima chiede. Avviato da lì mostra un piccolo pulsante sopra tutto il resto: un tocco avvia Android Auto, che aspetta il telefono. Si trascina per spostarlo e si tiene premuto 3 secondi per chiuderlo. Niente parte da solo all'accensione: `aa_button.exe` va avviato una volta.
+`aa_button.exe` avviato dalla chiavetta propone di copiare Android Auto in `\Storage Card4\AndroidAuto`, e in seguito di aggiornarlo o rimuoverlo. Scrive solo in quella cartella e prima chiede. Avviato da lì mostra un piccolo pulsante sopra tutto il resto: un tocco avvia Android Auto, che aspetta il telefono. Si trascina per spostarlo e si tiene premuto 3 secondi per chiuderlo. Per avere il pulsante senza avviare niente a mano, metti una copia di `aa_button.exe` chiamata `ULC2_recovery.exe` accanto agli altri file nella cartella principale della chiavetta: l'autoradio esegue un file con quel nome ogni volta che compare una chiavetta. Quando il pulsante c'è, la chiavetta si può togliere.
 
 Da lì `aa_run.exe` si chiude da solo quando il telefono viene staccato, rinuncia dopo dieci minuti senza telefono, non ha limite di tempo con il telefono collegato e lascia `aa_report.txt` in quella cartella. Al telefono viene detto sempre che l'auto è parcheggiata, quindi i suoi blocchi durante la guida non funzionano: non usarlo guidando. Per ora provato solo nell'emulatore.
 
