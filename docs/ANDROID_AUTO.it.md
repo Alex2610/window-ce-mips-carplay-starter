@@ -26,7 +26,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
-| Microfono | Non scritto. Il canale si apre e resta muto. Windows CE ha due ingressi audio: si aprono entrambi, ma in auto hanno dato solo zeri mentre nessuno usava il microfono. `samples/aa_mic` li ascolta durante una chiamata |
+| Microfono | Non scritto. Il canale si apre e resta muto. Windows CE ha due ingressi audio: si aprono entrambi, ma in auto hanno dato solo zeri mentre nessuno usava il microfono. Durante una chiamata l'ingresso 2 porta la voce dell'altra persona e, con entrambi aperti, l'altra persona non sente più l'auto. `samples/aa_mic` li apre uno alla volta per capire quale tocca il microfono |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
