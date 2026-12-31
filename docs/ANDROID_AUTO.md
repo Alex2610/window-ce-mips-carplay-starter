@@ -8,7 +8,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 14)
+## Status (31 December 2026, version 15)
 
 | Part | State |
 |---|---|
@@ -19,7 +19,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Damaged data that arrives | Found and repaired, all of them (37 in the longest session). The original project saw the same fault on another unit |
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator, not confirmed in the car |
-| Sound over USB | Data arrives, never heard. Music plays in the car if Bluetooth is chosen as the source. Version 13 asks the unit for that source when the picture starts and puts the previous one back at the end. In the car the radio stopped and came back when the phone was unplugged, but no music was heard. `samples/aa_sound` tests the unit's sound outputs without a phone, and version 14 reports how much sound arrives. It does this only if MicomManager reports version 9.1.3.0210, otherwise it leaves the source alone |
+| Sound over USB | Data arrives, never heard. Music plays in the car if Bluetooth is chosen as the source. Version 13 asks the unit for that source when the picture starts and puts the previous one back at the end. In the car the radio stopped and came back when the phone was unplugged, but no music was heard. `samples/aa_sound` tests the unit's sound outputs without a phone, and the report says how much sound arrives. Probable cause: the unit keeps media silent after a player has paused, and its menu lifts that when it starts one. Version 15 does the same. Emulator only so far. It does this only if MicomManager reports version 9.1.3.0210, otherwise it leaves the source alone |
 | Microphone | Not written. The channel opens and stays silent |
 
 ## Still to do

@@ -8,7 +8,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 14)
+## Stato (31 dicembre 2026, versione 15)
 
 | Parte | Stato |
 |---|---|
@@ -19,7 +19,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Dati alterati in arrivo | Trovati e riparati, tutti (37 nella sessione più lunga). Il progetto originale ha visto lo stesso difetto su un'altra unità |
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore, non confermato in auto |
-| Suono via USB | I dati arrivano, mai sentito. La musica si sente in auto se come sorgente è scelto il Bluetooth. La versione 13 chiede quella sorgente quando parte l'immagine e alla fine rimette la precedente. In auto la radio si è fermata ed è tornata staccando il telefono, ma la musica non si è sentita. `samples/aa_sound` prova le uscite audio dell'autoradio senza telefono, e la versione 14 riporta quanto suono arriva. Lo fa solo se MicomManager dichiara la versione 9.1.3.0210, altrimenti non tocca la sorgente |
+| Suono via USB | I dati arrivano, mai sentito. La musica si sente in auto se come sorgente è scelto il Bluetooth. La versione 13 chiede quella sorgente quando parte l'immagine e alla fine rimette la precedente. In auto la radio si è fermata ed è tornata staccando il telefono, ma la musica non si è sentita. `samples/aa_sound` prova le uscite audio dell'autoradio senza telefono, e il rapporto dice quanto suono arriva. Causa probabile: l'autoradio tiene muto l'audio multimediale dopo la pausa di un lettore, e il suo menu lo riattiva quando ne avvia uno. La versione 15 fa lo stesso. Per ora provato solo nell'emulatore. Lo fa solo se MicomManager dichiara la versione 9.1.3.0210, altrimenti non tocca la sorgente |
 | Microfono | Non scritto. Il canale si apre e resta muto |
 
 ## Che cosa manca

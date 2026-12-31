@@ -208,10 +208,10 @@ static DWORD drawer(void *arg) { while (!stop_draw) { pictures(); WaitForSingleO
 #define ABUF 8
 #define ASIZE 16384
 typedef struct { HANDLE h; int tried; WAVEHDR hdr[ABUF]; u8 *mem; int next; u32 dropped, bytes, wrote, bad, peak; } Snd;
-static Snd snd[3];
+static Snd snd[3]; static volatile int snd_started;                         /* the phone began to play */
 static void on_audio(void *u, int ch, const u8 *d, u32 n) {
 #ifndef AA_NO_SOUND
-    Snd *s = snd + (ch - AAP_MEDIA); int i;
+    Snd *s = snd + (ch - AAP_MEDIA); int i; if (!n) snd_started = 1;
     if (!s->tried) {
         WAVEFORMATEX f; int rate, c; u32 r; s->tried = 1; aap_audio_rate(ch, &rate, &c); memset(&f, 0, sizeof f);
         f.wFormatTag = 1; f.nChannels = (u16)c; f.nSamplesPerSec = rate; f.wBitsPerSample = 16; f.nBlockAlign = (u16)(2 * c); f.nAvgBytesPerSec = rate * 2 * c;
@@ -233,14 +233,19 @@ static void on_audio(void *u, int ch, const u8 *d, u32 n) {
 #define AA_SOURCE 5                             /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth. -1: leave it alone */
 #endif
 static int src_old = -1, src_set;
+static int src_ready; static u32 src_at;
+/* With the source alone nothing is heard: the unit keeps media silent after a player has paused, and its menu lifts that when it starts one. So do we, once the change of source is
+ * over, and again whenever the phone starts to play */
+static void media_on(void) { if (src_ready && source_now() == AA_SOURCE) { static int told; int r = unit_tell(UNIT_MEDIA_MUTE, 0); if (told++ < 3) sayn("audio multimediale riattivato", r); } }
 static void source_on(void) {
     if (AA_SOURCE < 0) return;
-    src_old = source_now(); sayn("sorgente audio di prima", src_old); if (src_old < 0 || src_old == AA_SOURCE) return;
-    src_set = source_ask(AA_SOURCE); say(src_set ? "sorgente audio: chiesto il Bluetooth" : "sorgente audio: non cambiata (finestra o versione di MicomManager diversa)");
+    src_old = source_now(); sayn("sorgente audio di prima", src_old); src_ready = 1; if (src_old < 0) return;
+    if (src_old == AA_SOURCE) { media_on(); return; }
+    src_set = unit_tell(UNIT_SOURCE, AA_SOURCE); src_at = now(); say(src_set ? "sorgente audio: chiesto il Bluetooth" : "sorgente audio: non cambiata (finestra o versione di MicomManager diversa)");
 }
 static void source_back(void) {                                                 /* only if it is still the one we chose: the driver may have picked another */
     int n = source_now(); if (!src_set) return; src_set = 0; sayn("sorgente audio alla fine", n);
-    if (n == AA_SOURCE && src_old <= 5 && source_ask(src_old)) sayn("sorgente audio rimessa", src_old);
+    if (n == AA_SOURCE && src_old <= 5 && unit_tell(UNIT_SOURCE, src_old)) sayn("sorgente audio rimessa", src_old);
 }
 static void sound_off(void) { int i, k; for (i = 0; i < 3; i++) if (snd[i].h) { waveOutReset(snd[i].h); for (k = 0; k < ABUF; k++) waveOutUnprepareHeader(snd[i].h, snd[i].hdr + k, sizeof(WAVEHDR)); waveOutClose(snd[i].h); snd[i].h = NULL; } }
 
@@ -428,7 +433,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 14 (" __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 15 (" __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say("memoria finita"); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -447,7 +452,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     while (!leave) {
         while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
         if (phase != P_END) {
-            if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } every10(); }
+            if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); } if (snd_started) { snd_started = 0; if (!src_at) media_on(); } every10(); }
             if (aa && !over && now() - ping > 1500) { ping = now(); aap_ping(aa); }
             if (corner && now() - corner > 3000) { corner = 0; quit = 1; }
             if (now() - t_begin > AA_MINUTES * 60000u) quit = 1;

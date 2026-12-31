@@ -12,15 +12,19 @@ static int source_now(void) {
     if (!RegQueryValueExW(k, L"CURRENT_AUD_SRC", NULL, &t, &v, &n) && t == 4 && n == 4 && v <= 8) r = (int)v;
     RegCloseKey(k); return r;
 }
-static int source_ask(int n) {
+/* the three messages we use. Everything else is refused here */
+#define UNIT_SOURCE 100                         /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth */
+#define UNIT_VOICE 105                          /* 1: spoken directions start, 0: they end */
+#define UNIT_MEDIA_MUTE 139                     /* 1: media is silent (the unit does this when a USB player or an iPod pauses), 0: media can be heard */
+static int unit_tell(int what, int n) {
     static const WCHAR want[] = L"9.1.3.0210"; WCHAR v[16]; DWORD t = 0, l = sizeof v - 2; HKEY k; i32 e; int i;
     HWND w = FindWindowW(L"MGRMCM", NULL);
-    if (!w || n < 0 || n > 5) return 0;
+    if (!w || n < 0 || n > (what == UNIT_SOURCE ? 5 : 1) || (what != UNIT_SOURCE && what != UNIT_VOICE && what != UNIT_MEDIA_MUTE)) return 0;
     memset(v, 0, sizeof v);
     if (RegOpenKeyExW((HKEY)0x80000002u, L"LGE\\SystemInfo", 0, 0, &k)) return 0;
     e = RegQueryValueExW(k, L"VerMgrMcm", NULL, &t, v, &l); RegCloseKey(k);
     for (i = 0; !e && t == 1 && i < 11; i++) if (v[i] != want[i]) e = 1;
     if (e || t != 1) return 0;
-    return PostMessageW(w, 0x8064, 100u << 16 | 21u << 8 | 4, n);                /* 21 = AppMain, the menu */
+    return PostMessageW(w, 0x8064, (u32)what << 16 | 21u << 8 | 4, n);           /* 21 = AppMain, the menu */
 }
 #endif

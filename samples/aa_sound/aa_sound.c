@@ -1,6 +1,6 @@
-/* aa_sound: through which way does sound of ours reach the speakers? No phone, no cable. Six tests, and test n plays n beeps, twice.
- * Tests 1 and 2 leave the source as it is, 3 and 4 ask for Bluetooth, 5 and 6 for USB. Odd ones use the first sound device, even ones the second.
- * At the end, or after a tap on the screen, the source of before comes back. The program ends by itself after about 45 seconds. */
+/* aa_sound: through which way does sound of ours reach the speakers? No phone, no cable. Four tests, and test n plays n beeps, twice.
+ * 1 and 2: source Bluetooth, media not muted, first and second sound device. 3 and 4: the source of before, announced as spoken directions, second and first device.
+ * At the end, or after a tap on the screen, everything is put back. The program ends by itself after about 30 seconds. */
 #include "wince.h"
 #include "report.h"
 #include "source.h"
@@ -8,9 +8,8 @@
 #define RATE 48000
 #define LEVEL 9000                                                           /* of 32767 */
 static HWND wnd; static int W, H, test, over; static u32 devs;
-static const struct { i16 source; u16 dev; const WCHAR *what; } T[6] = {
-    {-1, 0, L"Sorgente attuale, uscita 1"}, {-1, 1, L"Sorgente attuale, uscita 2"}, {5, 0, L"Sorgente Bluetooth, uscita 1"},
-    {5, 1, L"Sorgente Bluetooth, uscita 2"}, {2, 0, L"Sorgente USB, uscita 1"}, {2, 1, L"Sorgente USB, uscita 2"}};
+static const struct { u16 voice, dev; const WCHAR *what; } T[4] = {
+    {0, 0, L"Bluetooth, uscita 1"}, {0, 1, L"Bluetooth, uscita 2"}, {1, 1, L"Voce sopra la radio, uscita 2"}, {1, 0, L"Voce sopra la radio, uscita 1"}};
 
 static void text(HANDLE dc, const WCHAR *s, int y, int h, int size, u32 rgb) {
     LOGFONTW f; HANDLE n, old; RECT r = {20, y, W - 20, y + h}; memset(&f, 0, sizeof f); f.lfHeight = -size; f.lfWeight = 600; f.lfCharSet = 1;
@@ -53,10 +52,11 @@ static void play(int n, u32 dev) {                                              
     }
     rpt_nl(); VirtualFree(p, 0, MEM_RELEASE);
 }
+static void back(int old) { int r = source_now() == 5 ? unit_tell(UNIT_SOURCE, old) : 0; rpt_s("  sorgente rimessa "); rpt_u(r); rpt_nl(); }
 int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
-    WCHAR me[MAX_PATH]; WNDCLASSW wc; u32 i; int old = source_now(), now = old, changed = 0;
+    WCHAR me[MAX_PATH]; WNDCLASSW wc; u32 i; int old = source_now(), changed = 0;
     me[0] = 0; GetModuleFileNameW(NULL, me, MAX_PATH); rpt_open("aa_sound", me, L"aa_sound_report.txt");
-    rpt_s("aa_sound, versione 1. Sorgente di prima "); rpt_u(old); rpt_nl();
+    rpt_s("aa_sound, versione 2. Sorgente di prima "); rpt_u(old); rpt_nl();
     devs = waveOutGetNumDevs(); rpt_s("uscite audio "); rpt_u(devs); rpt_nl();
     for (i = 0; i < devs && i < 4; i++) {
         WAVEOUTCAPS c; u32 v = 0; memset(&c, 0, sizeof c); waveOutGetDevCaps(i, &c, sizeof c); waveOutGetVolume(i, &v);
@@ -67,16 +67,22 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     wnd = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, L"aa_sound", WS_POPUP | WS_VISIBLE, 0, 0, W, H, NULL, NULL, inst, NULL);
     if (!wnd) { rpt_close(); TerminateProcess(CE_CURPROC, 1); }
     wait(1500);
-    for (test = 1; test <= 6 && !over; test++) {
-        int s = T[test - 1].source;
+    for (test = 1; test <= 4 && !over; test++) {
+        int voice = T[test - 1].voice;
         InvalidateRect(wnd, NULL, FALSE); UpdateWindow(wnd); rpt_s("prova "); rpt_u(test); rpt_nl();
-        if (T[test - 1].dev >= devs) { rpt_s("  uscita assente"); rpt_nl(); wait(700); continue; }
-        if (s >= 0 && s != now) {
-            if (old < 0 || old > 5 || !source_ask(s)) { rpt_s("  sorgente non cambiata"); rpt_nl(); wait(700); continue; }     /* the old one could not come back: leave it */
-            changed = 1; now = s; wait(2500);                                     /* the unit fades and needs about a second */
+        if (test == 1) {
+            if (old < 0 || old > 5) { rpt_s("  sorgente di prima sconosciuta, salto"); rpt_nl(); test = 2; continue; }                 /* it could not come back */
+            if (old != 5) { changed = unit_tell(UNIT_SOURCE, 5); rpt_s("  chiesto il Bluetooth "); rpt_u(changed); rpt_nl(); wait(2000); }
+            rpt_s("  audio multimediale riattivato "); rpt_u(unit_tell(UNIT_MEDIA_MUTE, 0)); rpt_nl(); wait(700);
         }
-        rpt_s("  sorgente nel registro "); rpt_u(source_now()); rpt_nl(); play(test, T[test - 1].dev); rpt_flush(); wait(500);
+        if (test == 3 && changed) { back(old); changed = 0; wait(2500); }
+        if (T[test - 1].dev >= devs) { rpt_s("  uscita assente"); rpt_nl(); wait(700); continue; }
+        rpt_s("  sorgente nel registro "); rpt_u(source_now()); rpt_nl();
+        if (voice) { rpt_s("  annuncio voce "); rpt_u(unit_tell(UNIT_VOICE, 1)); rpt_nl(); wait(700); }
+        play(test, T[test - 1].dev);
+        if (voice) unit_tell(UNIT_VOICE, 0);
+        rpt_flush(); wait(700);
     }
-    if (changed) { i = source_now() == now && now != old ? source_ask(old) : 0; rpt_s("sorgente rimessa: "); rpt_u(i); rpt_nl(); wait(300); }
+    if (changed) back(old);
     rpt_close(); DestroyWindow(wnd); TerminateProcess(CE_CURPROC, 0); return 0;
 }
