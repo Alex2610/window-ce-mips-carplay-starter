@@ -2,7 +2,7 @@
 
 *[English](ANDROID_AUTO.md)*
 
-Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: la connessione regge e l'immagine si muove, con un ritardo evidente. Manca ancora molto.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
+Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: immagine, tocco e musica funzionano via cavo su una sola auto. Manca ancora qualcosa.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
 
 Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3** (Windows CE 6, MIPS Au13xx, 800×480, una porta USB, stack Jungo USBware), con un Samsung Galaxy S25.
 
@@ -18,15 +18,18 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Video 800×480 | Funziona in auto, nessun errore del decoder. Nella versione 15, con la musica, il ritardo cresceva fino a 3 secondi e si perdevano immagini. La versione 16 trattiene le conferme che permettono al telefono di inviare troppo, invia da un thread a parte e decifra più in fretta: in auto il ritardo è quasi sparito |
 | Dati alterati in arrivo | Trovati e riparati, tutti (37 nella sessione più lunga). Il progetto originale ha visto lo stesso difetto su un'altra unità |
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
-| Tocco | Funziona nell'emulatore, non confermato in auto |
+| Tocco | Funziona nell'emulatore. In auto i tocchi sono stati inviati e seguiti da immagini nuove |
 | Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
+| Installazione nell'unità | Fatta in auto: tutti i file scritti, dieci programmi di fabbrica confrontati e invariati |
 | Microfono | Non scritto. Il canale si apre e resta muto |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
+Il programma in inglese chiama il disinstallatore `aa_remove.exe` e il rapporto del controllo `aa_check.txt`; entrambi i nomi del disinstallatore valgono in tutte e due le lingue.
+
 `aa_button.exe` avviato dalla chiavetta propone di copiare Android Auto in `\Storage Card4\AndroidAuto`, e in seguito di aggiornarlo o rimuoverlo. Scrive solo in quella cartella e prima chiede. Avviato da lì mostra un piccolo pulsante sopra tutto il resto: un tocco avvia Android Auto, che aspetta il telefono. Si trascina per spostarlo e si tiene premuto 3 secondi per chiuderlo. Per avere il pulsante senza avviare niente a mano, metti una copia di `aa_button.exe` chiamata `ULC2_recovery.exe` accanto agli altri file nella cartella principale della chiavetta: l'autoradio esegue un file con quel nome ogni volta che compare una chiavetta. Quando il pulsante c'è, la chiavetta si può togliere.
 
-Per avere il pulsante all'accensione, senza chiavetta, `aa_button.exe` propone di scrivere un altro file: `\Storage Card\iTaskMgr.exe` (2,5 KB, `samples/aa_boot`). Secondo il suo codice, `ULC_launcher.exe` del software 9.1.3 esegue all'accensione un file con quel nome, che la fabbrica non ha messo. Il file passa la mano e termina subito, quindi non trattiene l'autoradio. Dopo cinque avvii di fila finiti male il pulsante non si presenta più, finché non viene reinstallato. Un file con quel nome che non è nostro non viene mai toccato. Non ancora provato in auto.
+Per avere il pulsante all'accensione, senza chiavetta, `aa_button.exe` propone di scrivere un altro file: `\Storage Card\iTaskMgr.exe` (2,5 KB, `samples/aa_boot`). Secondo il suo codice, `ULC_launcher.exe` del software 9.1.3 esegue all'accensione un file con quel nome, che la fabbrica non ha messo. Il file passa la mano e termina subito, quindi non trattiene l'autoradio. Dopo cinque avvii di fila finiti male il pulsante non si presenta più, finché non viene reinstallato. Un file con quel nome che non è nostro non viene mai toccato. In auto il file è stato scritto; che l'autoradio lo esegua all'accensione non è ancora confermato.
 
 **Disinstallare:** una copia di `aa_button.exe` chiamata `aa_rimuovi.exe`, avviata dalla chiavetta, rimuove la cartella e `iTaskMgr.exe` dopo aver chiesto. Toglie solo i file scritti da noi.
 
@@ -38,21 +41,13 @@ Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il
 
 ## Che cosa manca
 
-Per dire che funziona:
-
-1. Una sessione di 30 minuti senza cadute.
-2. Il tocco confermato in auto.
-3. Un'immagine che stia dietro alla mappa in movimento.
-
-Per l'uso quotidiano:
-
-4. Lasciare la musica al Bluetooth e verificare le indicazioni vocali.
+1. Una sessione di 30 minuti senza cadute, e la retrocamera sopra a tutto ciò che è nostro: entrambe da confermare in auto.
+2. L'avvio all'accensione, da confermare in auto.
+3. Una seconda sessione senza spegnere l'unità, da confermare in auto.
+4. Le indicazioni vocali.
 5. Microfono per l'assistente.
-6. Riconnessione automatica. Oggi, dopo una caduta, va spenta l'unità.
-7. Un modo comodo per avviarlo.
-8. Convivenza con il software di fabbrica: retromarcia, volume, chiamate, spegnimento.
-9. Lo stato di guida reale dell'auto.
-10. Togliere il limite di 30 minuti e i messaggi di prova.
+6. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
+7. Lo stato di guida reale dell'auto.
 
 ## Il certificato
 
@@ -61,8 +56,12 @@ Il telefono accetta solo un'unità con un certificato della catena di Google. `a
 ## Compilare
 
 ```bash
-./build.sh aadrv aa_usb aa_run play264
+./build.sh aadrv aa_run aa_button aa_boot aa_usb aa_sound play264
 ```
+
+Con `XFLAGS="-DAA_ENGLISH"` davanti il programma è in inglese. I testi stanno uno accanto all'altro nei sorgenti, come `TR("italiano", "english")`.
+
+Per la chiavetta, copia `build/aa_button.exe` altre due volte, come `ULC2_recovery.exe` e come `aa_rimuovi.exe`. Va tutto nella cartella principale della chiavetta: `aadrv.dll`, `aa_run.exe`, `aa_button.exe`, `aa_boot.exe`, le due copie e i tuoi due file PEM. Se usi [MN2-alt-launcher](https://github.com/Alex2610/MN2-alt-launcher), anche lui vuole il nome `ULC2_recovery.exe`: conserva una copia del tuo.
 
 I file finiscono in `build/`. Valori modificabili con `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=1`, `AA_MINUTES=30`, `AA_NO_SOUND`, `AA_SOURCE=5` (`-1` non tocca la sorgente audio).
 
@@ -132,6 +131,8 @@ Il progetto originale descrive la stessa cosa per il suo dongle, su un'unità co
 | `aa/aadrv.h` | Che cosa capisce il driver `AAD1:` |
 | `samples/aadrv/` | Il driver USB |
 | `samples/aa_usb/`, `samples/aa_run/` | Prova del cavo e programma principale |
+| `samples/aa_button/`, `samples/aa_boot/` | Pulsante fluttuante, installazione, disinstallazione; avvio all'accensione |
+| `aa/lang.h` | Testi in italiano e in inglese |
 | `decoder/` | Decoder H.264, ora anche con CAVLC e i colori dichiarati nel video |
 
 Se la connessione cade, il telefono può sapere perché. Subito dopo, senza riavviarlo: `adb logcat -d`. Può contenere dati personali: condividi solo le righe su Android Auto.

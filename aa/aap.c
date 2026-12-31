@@ -4,6 +4,7 @@
  * flags: 1 = first, 2 = last (3 = the only one), 4 = control message on another channel, 8 = encrypted. A message: number (16 bit), then protobuf or data */
 #include <string.h>
 #include "aap.h"
+#include "lang.h"
 #include "aa_tls.h"
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64;
 void *aa_calloc(size_t n, size_t size);
@@ -47,7 +48,7 @@ static void sayv(Aap *a, const char *s, int v) { a->c.log(a->c.user, s, v, 1); }
 static int fail(Aap *a, const char *s, int v) { sayv(a, s, v); a->state = AAP_ENDED; return -1; }
 static int put(Aap *a, int ch, int id, const u8 *d, u32 n) {
     const u8 *o = a->msg; u32 on = n + 2; int enc, r = 0; u8 *f = a->frame;
-    if (on > 16000) return fail(a, "messaggio troppo lungo, canale", ch);
+    if (on > 16000) return fail(a, TR("messaggio troppo lungo, canale", "message too long, channel"), ch);
     a->c.lock(a->c.user, 1);
     enc = a->up && !(ch == 0 && (id <= 4 || id == 11 || id == 12));
     a->msg[0] = (u8)(id >> 8); a->msg[1] = (u8)id; memmove(a->msg + 2, d, n);
@@ -58,12 +59,12 @@ static int put(Aap *a, int ch, int id, const u8 *d, u32 n) {
         u32 pad = (0u - (on + 4 + (enc ? 29 : 0))) & 3;
         if (pad) { if (pad < 3) pad += 4; a->msg[on++] = 0xf8; a->msg[on++] = 0x7f; for (pad -= 3; pad; pad--) a->msg[on++] = 0x80; a->msg[on++] = 0; }
     }
-    if (enc && (r = aa_tls_encrypt(a->tls, a->msg, on, &o, &on)) < 0) { a->c.lock(a->c.user, 0); return fail(a, "TLS, scrittura", r); }
+    if (enc && (r = aa_tls_encrypt(a->tls, a->msg, on, &o, &on)) < 0) { a->c.lock(a->c.user, 0); return fail(a, TR("TLS, scrittura", "TLS, writing"), r); }
     f[0] = (u8)ch; f[1] = (u8)(3 | (ch && id == 8 ? 4 : 0) | (enc ? 8 : 0)); f[2] = (u8)(on >> 8); f[3] = (u8)on;
     memcpy(f + 4, o, on);
     r = a->c.send(a->c.user, f, on + 4);
     a->c.lock(a->c.user, 0);
-    return r ? fail(a, "invio USB non riuscito", r) : 0;
+    return r ? fail(a, TR("invio USB non riuscito", "USB sending failed"), r) : 0;
 }
 static int puti(Aap *a, int ch, int id, u64 v) { u8 b[16]; W w = {b, b + 16}; wi(&w, 1, v); return put(a, ch, id, b, w.p - b); }
 
@@ -91,9 +92,9 @@ static int hello(Aap *a, const u8 *d, u32 n) {
     const u8 *o; u32 on; int r;
     a->c.lock(a->c.user, 1); r = aa_tls_handshake(a->tls, d, n, &o, &on); a->c.lock(a->c.user, 0);
     if (on && put(a, 0, 3, o, on) < 0) return -1;
-    if (r < 0) return fail(a, "TLS, accordo fallito", r);
+    if (r < 0) return fail(a, TR("TLS, accordo fallito", "TLS, handshake failed"), r);
     if (r == 1) {
-        say(a, "TLS pronto"); say(a, aa_tls_suite(a->tls));
+        say(a, TR("TLS pronto", "TLS ready")); say(a, aa_tls_suite(a->tls));
         if (puti(a, 0, 4, 0) < 0) return -1;                                  /* not encrypted, but everything after it */
         a->up = 1; a->state = AAP_DISCOVERY;
     }
@@ -103,28 +104,28 @@ static int control(Aap *a, int id, const u8 *d, u32 n) {
     u8 b[32]; W w = {b, b + 32}; int r;
     switch (id) {
     case 2:
-        if (n < 6) return fail(a, "risposta di versione corta", n);
-        sayv(a, "versione del telefono, maggiore", d[0] << 8 | d[1]); sayv(a, "versione del telefono, minore", d[2] << 8 | d[3]);
-        r = d[4] << 8 | d[5]; if (r) return fail(a, "versione rifiutata", r);
-        if (!a->c.cert) { say(a, "prova del cavo riuscita (nessun certificato)"); a->state = AAP_ENDED; return 0; }
+        if (n < 6) return fail(a, TR("risposta di versione corta", "version answer too short"), n);
+        sayv(a, TR("versione del telefono, maggiore", "version of the phone, major"), d[0] << 8 | d[1]); sayv(a, TR("versione del telefono, minore", "version of the phone, minor"), d[2] << 8 | d[3]);
+        r = d[4] << 8 | d[5]; if (r) return fail(a, TR("versione rifiutata", "version refused"), r);
+        if (!a->c.cert) { say(a, TR("prova del cavo riuscita (nessun certificato)", "cable test passed (no certificate)")); a->state = AAP_ENDED; return 0; }
         if (a->tls) return 0;
-        if (!(a->tls = aa_tls_open(a->c.cert, a->c.certlen, a->c.key, a->c.keylen, a->c.seed, sizeof a->c.seed, &r))) return fail(a, "certificato o chiave non validi", r);
+        if (!(a->tls = aa_tls_open(a->c.cert, a->c.certlen, a->c.key, a->c.keylen, a->c.seed, sizeof a->c.seed, &r))) return fail(a, TR("certificato o chiave non validi", "certificate or key not valid"), r);
         a->state = AAP_TLS; return hello(a, 0, 0);
     case 3: return a->tls && !a->up ? hello(a, d, n) : 0;
-    case 4: sayv(a, "autenticazione, stato dal telefono", (int)field(d, n, 1, 0)); return 0;
-    case 5: say(a, "il telefono chiede i servizi"); if (discovery(a) < 0) return -1; a->state = AAP_RUNNING; return 0;
+    case 4: sayv(a, TR("autenticazione, stato dal telefono", "authentication, state from the phone"), (int)field(d, n, 1, 0)); return 0;
+    case 5: say(a, TR("il telefono chiede i servizi", "the phone asks for the services")); if (discovery(a) < 0) return -1; a->state = AAP_RUNNING; return 0;
     case 11: return puti(a, 0, 12, field(d, n, 1, 0));
     case 13: return puti(a, 0, 14, 2);                                         /* navigation belongs to the phone */
-    case 15: sayv(a, "il telefono chiude, motivo", (int)field(d, n, 1, 0)); put(a, 0, 16, b, 0); a->state = AAP_ENDED; return -1;
-    case 16: say(a, "chiusura confermata"); a->state = AAP_ENDED; return -1;
-    case 18: { static const u8 to[5] = {0, 1, 2, 7, 3}; r = (int)field(d, n, 1, 0); sayv(a, "audio chiesto dal telefono, tipo", r); wi(&w, 1, r > 0 && r < 5 ? to[r] : 0); wi(&w, 2, 0); return put(a, 0, 19, b, w.p - b); }
-    case 255: return fail(a, "messaggio non capito dal telefono", n);
+    case 15: sayv(a, TR("il telefono chiude, motivo", "the phone closes, reason"), (int)field(d, n, 1, 0)); put(a, 0, 16, b, 0); a->state = AAP_ENDED; return -1;
+    case 16: say(a, TR("chiusura confermata", "closing confirmed")); a->state = AAP_ENDED; return -1;
+    case 18: { static const u8 to[5] = {0, 1, 2, 7, 3}; r = (int)field(d, n, 1, 0); sayv(a, TR("audio chiesto dal telefono, tipo", "sound asked for by the phone, type"), r); wi(&w, 1, r > 0 && r < 5 ? to[r] : 0); wi(&w, 2, 0); return put(a, 0, 19, b, w.p - b); }
+    case 255: return fail(a, TR("messaggio non capito dal telefono", "message that the phone did not understand"), n);
     }
     return 0;
 }
 static int service_in(Aap *a, int ch, int id, const u8 *d, u32 n) {
     Chan *c = a->ch + ch; u8 b[32], t[16]; W w = {b, b + 32}, s = {t, t + 16};
-    if (id == 7) { c->open = 1; sayv(a, "canale aperto", ch); return puti(a, ch, 8, 0); }
+    if (id == 7) { c->open = 1; sayv(a, TR("canale aperto", "channel open"), ch); return puti(a, ch, 8, 0); }
     if (id == 9) { c->open = 0; return 0; }
     if (ch == AAP_INPUT) return id == 0x8002 ? puti(a, ch, 0x8003, 0) : 0;
     if (ch == AAP_SENSOR) {
@@ -143,11 +144,11 @@ static int service_in(Aap *a, int ch, int id, const u8 *d, u32 n) {
         if (id != 0x8005) return 0;
         wi(&w, 1, 0); wi(&w, 2, 0); return put(a, ch, 0x8006, b, w.p - b);
     }
-    if (id == 0x8001) { c->session = (u32)field(d, n, 1, 0); sayv(a, "flusso avviato, canale", ch); if (ch != AAP_VIDEO) a->c.audio(a->c.user, ch, 0, 0); return 0; }
+    if (id == 0x8001) { c->session = (u32)field(d, n, 1, 0); sayv(a, TR("flusso avviato, canale", "stream started, channel"), ch); if (ch != AAP_VIDEO) a->c.audio(a->c.user, ch, 0, 0); return 0; }
     if (id == 0x8007) {
-        int mode = (int)field(d, n, 2, 1); sayv(a, "schermo richiesto, modo", mode); wi(&w, 1, mode); wi(&w, 2, 0);
+        int mode = (int)field(d, n, 2, 1); sayv(a, TR("schermo richiesto, modo", "screen asked for, mode"), mode); wi(&w, 1, mode); wi(&w, 2, 0);
         if (put(a, ch, 0x8008, b, w.p - b) < 0) return -1;
-        if (mode == 2 && a->pictures > 1) { say(a, "uscita scelta sul telefono"); aap_bye(a); }
+        if (mode == 2 && a->pictures > 1) { say(a, TR("uscita scelta sul telefono", "exit chosen on the phone")); aap_bye(a); }
         return 0;
     }
     if (id > 1) return 0;
@@ -164,13 +165,13 @@ static int room(Chan *c, u32 more) {
 }
 static int frame(Aap *a, int ch, int fl, const u8 *d, u32 n) {
     Chan *c; int r, id;
-    if (ch >= AAP_CHANNELS) { sayv(a, "canale sconosciuto", ch); if (fl & 8 && a->up) { a->c.lock(a->c.user, 1); r = aa_tls_decrypt(a->tls, d, n, a->frame, sizeof a->frame); a->c.lock(a->c.user, 0); if (r < 0) return fail(a, "TLS, lettura", r); } return 0; }
+    if (ch >= AAP_CHANNELS) { sayv(a, TR("canale sconosciuto", "unknown channel"), ch); if (fl & 8 && a->up) { a->c.lock(a->c.user, 1); r = aa_tls_decrypt(a->tls, d, n, a->frame, sizeof a->frame); a->c.lock(a->c.user, 0); if (r < 0) return fail(a, TR("TLS, lettura", "TLS, reading"), r); } return 0; }
     a->frames++; c = a->ch + ch;  if (fl & 1) c->n = 0;
-    if (room(c, n + 16384)) return fail(a, "messaggio troppo grande, canale", ch);
+    if (room(c, n + 16384)) return fail(a, TR("messaggio troppo grande, canale", "message too big, channel"), ch);
     if (fl & 8) {
-        if (!a->up) return fail(a, "dati cifrati prima dell'accordo", ch);
+        if (!a->up) return fail(a, TR("dati cifrati prima dell'accordo", "encrypted data before the handshake"), ch);
         a->c.lock(a->c.user, 1); aa_tls_lenient = ch >= AAP_VIDEO && ch <= AAP_SYSTEM; r = aa_tls_decrypt(a->tls, d, n, c->d + c->n, c->cap - c->n); aa_tls_lenient = 0; a->c.lock(a->c.user, 0);
-        if (r < 0) { a->broken = 1; sayv(a, "blocco numero", a->frames); sayv(a, "canale", ch); sayv(a, "lunghezza", n); sayv(a, "tipo", fl); return fail(a, "TLS, lettura", r); }
+        if (r < 0) { a->broken = 1; sayv(a, TR("blocco numero", "block number"), a->frames); sayv(a, TR("canale", "channel"), ch); sayv(a, TR("lunghezza", "length"), n); sayv(a, TR("tipo", "type"), fl); return fail(a, TR("TLS, lettura", "TLS, reading"), r); }
         { static unsigned seen; if (aa_tls_repair.count != seen) { seen = aa_tls_repair.count; if (a->c.damage) a->c.damage(a->c.user, a->frames, ch); } }
         c->n += r;
     } else { memcpy(c->d + c->n, d, n); c->n += n; }

@@ -5,9 +5,10 @@
  * The unit's own ULC_launcher.exe runs \MD\ULC2_recovery.exe whenever a stick appears. A copy of this program with that name on the stick shows the button without a question when the
  * folder has the same files as the stick; only when they differ, or nothing is installed yet, it asks.
  * Nothing is overwritten: new files are made with CREATE_NEW, which Windows refuses when the name exists, and before that only files are deleted that we wrote ourselves (names and
- * checksums in installati.txt). The factory's programs are read before and after, and the result goes to aa_controllo.txt next to this program.
- * A copy with the name aa_rimuovi.exe takes everything away again. */
+ * checksums in installati.txt). The factory's programs are read before and after, and the result goes to aa_controllo.txt (English: aa_check.txt) next to this program.
+ * A copy with the name aa_rimuovi.exe or aa_remove.exe takes everything away again. */
 #include "wince.h"
+#include "../../aa/lang.h"
 
 #define DISK L"\\Storage Card4"
 #define HOME DISK L"\\AndroidAuto"
@@ -63,7 +64,7 @@ static char note[6000]; static u32 note_n;                                      
 static void add(const char *t) { while (*t && note_n < sizeof note) note[note_n++] = *t++; }
 static void addw(const WCHAR *t) { for (; *t && note_n < sizeof note; t++) note[note_n++] = *t < 127 ? (char)*t : '?'; }
 static void addx(u32 v) { int i; for (i = 28; i >= 0 && note_n < sizeof note; i -= 4) note[note_n++] = "0123456789abcdef"[v >> i & 15]; }
-static void note_save(void) { WCHAR p[MAX_PATH]; join(p, dir, L"aa_controllo.txt"); save(p, note, note_n); }
+static void note_save(void) { WCHAR p[MAX_PATH]; join(p, dir, TR(L"aa_controllo.txt", L"aa_check.txt")); save(p, note, note_n); }
 
 static const WCHAR *const factory[] = {L"\\Storage Card\\System\\AppMain.exe", L"\\Storage Card\\System\\MicomManager.exe", L"\\Storage Card\\System\\Blue.exe", L"\\Storage Card\\System\\MgrUSB.exe",
     L"\\Storage Card\\System\\MgrIpod.exe", L"\\Storage Card\\System\\MgrDAB.exe", L"\\Storage Card\\System\\CmnDll.dll", L"\\Storage Card\\System\\CodeChecker.exe", L"\\Storage Card\\System\\UpgradeManager.exe",
@@ -73,10 +74,10 @@ static struct { int is; u32 crc, size; } was[FACTORY];
 static void factory_before(void) { int i; for (i = 0; i < FACTORY; i++) was[i].is = sum(factory[i], &was[i].crc, &was[i].size); }
 /* number of files that are not what they were. seen: how many could be compared */
 static int factory_after(int *seen) {
-    int i, bad = 0; *seen = 0; add("\r\nFile Renault, prima e dopo:\r\n");
+    int i, bad = 0; *seen = 0; add(TR("\r\nFile Renault, prima e dopo:\r\n", "\r\nRenault files, before and after:\r\n"));
     for (i = 0; i < FACTORY; i++) {
         u32 c = 0, n = 0; int is = sum(factory[i], &c, &n), same_ = is == was[i].is && (!is || (c == was[i].crc && n == was[i].size));
-        add(!is && !was[i].is ? "  non leggibile o assente  " : same_ ? "  INVARIATO  " : "  DIVERSO    "); if (is) { addx(c); add("  "); } addw(factory[i]); add("\r\n");
+        add(!is && !was[i].is ? TR("  non leggibile o assente  ", "  not readable or not there  ") : same_ ? TR("  INVARIATO  ", "  UNCHANGED  ") : TR("  DIVERSO    ", "  DIFFERENT  ")); if (is) { addx(c); add("  "); } addw(factory[i]); add("\r\n");
         if (!same_) bad++; else if (is) ++*seen;
     }
     return bad;
@@ -137,11 +138,11 @@ static int boot_off(void) { DeleteFileW(ALLOWED); DeleteFileW(TRIES); return boo
 static void boot_on(void) {
     WCHAR a[MAX_PATH]; int f = boot_file(); join(a, dir, L"aa_boot.exe");
     if (!there(a)) return;
-    if (f == 2) { ask(L"Avvio automatico non possibile: " BOOT L" esiste gia' e non e' nostro. Non lo tocco.", MB_OK); return; }
-    if (ask(L"Mostrare il pulsante AA da solo all'accensione?\nScrive un solo file: " BOOT L"\nPer toglierlo: aa_rimuovi.exe dalla chiavetta.", MB_YESNO) != 6) { if (!boot_off()) ask(L"L'avvio automatico non si cancella, ma ora non fa piu' niente.", MB_OK); return; }
-    if (f == 1 && !DeleteFileW(BOOT)) { ask(L"Il vecchio avvio automatico non si lascia sostituire: resta com'era.", MB_OK); return; }
-    if (!copy(a, BOOT)) { boot_off(); ask(L"Quella memoria non si lascia scrivere: niente avvio automatico. Il resto funziona.", MB_OK); return; }
-    if (!save(ALLOWED, "1", 1)) { boot_off(); ask(L"Avvio automatico non riuscito, l'ho tolto.", MB_OK); return; }
+    if (f == 2) { ask(TR(L"Avvio automatico non possibile: " BOOT L" esiste gia' e non e' nostro. Non lo tocco.", L"No automatic start: " BOOT L" is already there and is not ours. I leave it alone."), MB_OK); return; }
+    if (ask(TR(L"Mostrare il pulsante AA da solo all'accensione?\nScrive un solo file: " BOOT L"\nPer toglierlo: aa_rimuovi.exe dalla chiavetta.", L"Show the AA button by itself at power on?\nWrites one file: " BOOT L"\nTo undo it: aa_remove.exe from the stick."), MB_YESNO) != 6) { if (!boot_off()) ask(TR(L"L'avvio automatico non si cancella, ma ora non fa piu' niente.", L"The automatic start cannot be deleted, but it does nothing any more."), MB_OK); return; }
+    if (f == 1 && !DeleteFileW(BOOT)) { ask(TR(L"Il vecchio avvio automatico non si lascia sostituire: resta com'era.", L"The old automatic start cannot be replaced: it stays as it was."), MB_OK); return; }
+    if (!copy(a, BOOT)) { boot_off(); ask(TR(L"Quella memoria non si lascia scrivere: niente avvio automatico. Il resto funziona.", L"That memory cannot be written: no automatic start. The rest works."), MB_OK); return; }
+    if (!save(ALLOWED, "1", 1)) { boot_off(); ask(TR(L"Avvio automatico non riuscito, l'ho tolto.", L"The automatic start did not work out. I removed it."), MB_OK); return; }
     DeleteFileW(TRIES);
 }
 /* Started at power on. Five starts in a row that did not last: something is wrong, stay away until somebody installs it again */
@@ -150,26 +151,26 @@ static int boot_try(void) { u32 n = 0; u8 *d = load(TRIES, &n), t = 1; if (d) { 
 /* takes away what we wrote, and nothing else. Returns the number of our files that are still there */
 static int take_away(void) {
     static const WCHAR *const notes[] = {L"aa_report.txt", L"aa_button.pos", L"avvio.on", L"avvio.cnt", L"installati.txt"}; WCHAR p[MAX_PATH]; int i, left = 0, b = boot_file();
-    add("\r\nTolti:\r\n");
-    if (b == 1) { boot_off(); if (there(BOOT)) left++; else { add("  "); addw(BOOT); add("\r\n"); } } else if (b == 2) add("  (iTaskMgr.exe non e' nostro: lasciato dov'e')\r\n");
-    for (i = 0; i < FILES; i++) { join(p, HOME L"\\", files[i]); if (!there(p)) continue; DeleteFileW(p); if (there(p)) { left++; add("  NON TOLTO "); } else add("  "); addw(p); add("\r\n"); }
+    add(TR("\r\nTolti:\r\n", "\r\nRemoved:\r\n"));
+    if (b == 1) { boot_off(); if (there(BOOT)) left++; else { add("  "); addw(BOOT); add("\r\n"); } } else if (b == 2) add(TR("  (iTaskMgr.exe non e' nostro: lasciato dov'e')\r\n", "  (iTaskMgr.exe is not ours: left alone)\r\n"));
+    for (i = 0; i < FILES; i++) { join(p, HOME L"\\", files[i]); if (!there(p)) continue; DeleteFileW(p); if (there(p)) { left++; add(TR("  NON TOLTO ", "  NOT REMOVED ")); } else add("  "); addw(p); add("\r\n"); }
     if (!left) for (i = 0; i < 5; i++) { join(p, HOME L"\\", notes[i]); if (there(p)) DeleteFileW(p); }
     RemoveDirectoryW(HOME); return left;
 }
 static void uninstall(int sure) {
     int left, bad, seen, rest; WCHAR m[MAX_PATH];
-    if (!there(HOME) && boot_file() != 1) { ask(L"Android Auto non e' installato: non c'e' niente da rimuovere.", MB_OK); return; }
-    if (!our_folder()) { ask(L"La cartella " HOME L" non e' stata fatta da questo programma. Non la tocco.", MB_OK); return; }
-    if (!sure && ask(L"Rimuovo Android Auto e l'avvio automatico dall'autoradio?\nI file Renault non vengono toccati.", MB_YESNO) != 6) return;
-    if (FindWindowW(L"StarterAA", NULL)) { ask(L"Android Auto e' aperto: chiudilo e riprova.", MB_OK); return; }
-    if (!close_old()) { ask(L"Il pulsante non si chiude. Spegni e riaccendi l'autoradio, poi riprova.", MB_OK); return; }
-    note_n = 0; add("aa_rimuovi\r\n"); busy(L"Controllo i file Renault, aspetta..."); factory_before(); busy(L"Rimuovo...");
-    left = take_away(); busy(L"Ricontrollo i file Renault, aspetta..."); bad = factory_after(&seen); rest = there(HOME); busy(NULL);
-    if (rest && !left) add("\r\nNella cartella ci sono altri file, non nostri: lasciati li'.\r\n");
+    if (!there(HOME) && boot_file() != 1) { ask(TR(L"Android Auto non e' installato: non c'e' niente da rimuovere.", L"Android Auto is not installed: there is nothing to remove."), MB_OK); return; }
+    if (!our_folder()) { ask(TR(L"La cartella " HOME L" non e' stata fatta da questo programma. Non la tocco.", L"The folder " HOME L" was not made by this program. I leave it alone."), MB_OK); return; }
+    if (!sure && ask(TR(L"Rimuovo Android Auto e l'avvio automatico dall'autoradio?\nI file Renault non vengono toccati.", L"Remove Android Auto and its automatic start from the unit?\nRenault's files are not touched."), MB_YESNO) != 6) return;
+    if (FindWindowW(L"StarterAA", NULL)) { ask(TR(L"Android Auto e' aperto: chiudilo e riprova.", L"Android Auto is open: close it and try again."), MB_OK); return; }
+    if (!close_old()) { ask(TR(L"Il pulsante non si chiude. Spegni e riaccendi l'autoradio, poi riprova.", L"The button does not close. Switch the unit off and on, then try again."), MB_OK); return; }
+    note_n = 0; add(TR("aa_rimuovi\r\n", "aa_remove\r\n")); busy(TR(L"Controllo i file Renault, aspetta...", L"Checking Renault's files, please wait...")); factory_before(); busy(TR(L"Rimuovo...", L"Removing..."));
+    left = take_away(); busy(TR(L"Ricontrollo i file Renault, aspetta...", L"Checking Renault's files again, please wait...")); bad = factory_after(&seen); rest = there(HOME); busy(NULL);
+    if (rest && !left) add(TR("\r\nNella cartella ci sono altri file, non nostri: lasciati li'.\r\n", "\r\nThere are other files in the folder, not ours: left there.\r\n"));
     note_save();
-    if (bad) join(m, L"ATTENZIONE: un file Renault risulta diverso da prima. Guarda aa_controllo.txt e non spegnere.", L"");
-    else if (left) join(m, L"Qualche file nostro non si cancella. Spegni e riaccendi l'autoradio, poi riprova.", L"");
-    else join(m, rest ? L"Rimosso. Nella cartella restano file non nostri, li ho lasciati." : L"Rimosso tutto.", seen ? L"\nFile Renault controllati: invariati.\nOra spegni e riaccendi l'autoradio." : L"\nNon ho potuto leggere i file Renault per confrontarli.\nOra spegni e riaccendi l'autoradio.");
+    if (bad) join(m, TR(L"ATTENZIONE: un file Renault risulta diverso da prima. Guarda aa_controllo.txt e non spegnere.", L"WARNING: a file of Renault is not what it was before. Look at aa_check.txt and do not switch off."), L"");
+    else if (left) join(m, TR(L"Qualche file nostro non si cancella. Spegni e riaccendi l'autoradio, poi riprova.", L"Some of our files cannot be deleted. Switch the unit off and on, then try again."), L"");
+    else join(m, rest ? TR(L"Rimosso. Nella cartella restano file non nostri, li ho lasciati.", L"Removed. There are files in the folder that are not ours, I left them.") : TR(L"Rimosso tutto.", L"Everything removed."), seen ? TR(L"\nFile Renault controllati: invariati.\nOra spegni e riaccendi l'autoradio.", L"\nRenault's files were checked: unchanged.\nNow switch the unit off and on.") : TR(L"\nNon ho potuto leggere i file Renault per confrontarli.\nOra spegni e riaccendi l'autoradio.", L"\nI could not read Renault's files to compare them.\nNow switch the unit off and on."));
     ask(m, MB_OK);
 }
 static int camera(void) { HWND w = FindWindowW(L"RVC WND", NULL); return w && IsWindowVisible(w); }
@@ -192,31 +193,31 @@ static int by_itself(void) {
 }
 static void install(void) {
     WCHAR a[MAX_PATH], b[MAX_PATH]; ULARGE fr, to, al; int i, bad, seen, here = there(HOME L"\\aa_run.exe") || there(HOME L"\\aa_button.exe");
-    if (!there(DISK L"\\NNG")) { ask(L"Non trovo " DISK L"\\NNG: non e' la memoria che conosco. Non ho scritto niente.", MB_OK); return; }
-    for (i = 0; i < FILES; i++) { join(a, dir, files[i]); if (!there(a)) { join(b, L"Manca sulla chiavetta: ", files[i]); ask(b, MB_OK); return; } }
-    if (!our_folder()) { ask(L"La cartella " HOME L" esiste gia' e non e' nostra. Non scrivo niente.", MB_OK); return; }
+    if (!there(DISK L"\\NNG")) { ask(TR(L"Non trovo " DISK L"\\NNG: non e' la memoria che conosco. Non ho scritto niente.", L"I cannot find " DISK L"\\NNG: this is not the memory that I know. Nothing was written."), MB_OK); return; }
+    for (i = 0; i < FILES; i++) { join(a, dir, files[i]); if (!there(a)) { join(b, TR(L"Manca sulla chiavetta: ", L"Missing on the stick: "), files[i]); ask(b, MB_OK); return; } }
+    if (!our_folder()) { ask(TR(L"La cartella " HOME L" esiste gia' e non e' nostra. Non scrivo niente.", L"The folder " HOME L" is already there and is not ours. Nothing was written."), MB_OK); return; }
     if (here) {
-        const WCHAR *x; int r = ask(L"Android Auto e' gia' nell'autoradio.\nSi' = aggiorna   No = rimuovi", 3);                /* 3: yes, no, cancel */
+        const WCHAR *x; int r = ask(TR(L"Android Auto e' gia' nell'autoradio.\nSi' = aggiorna   No = rimuovi", L"Android Auto is already in the unit.\nYes = update   No = remove"), 3);                /* 3: yes, no, cancel */
         if (r != 6 && r != 7) return;
-        if (r == 7) { if (ask(L"Lo rimuovo davvero?", MB_YESNO) == 6) uninstall(1); return; }
-        if ((x = foreign()) != NULL) { join(b, L"Questo file e' stato cambiato dopo l'installazione. Lo sostituisco?\n", x); if (ask(b, MB_YESNO) != 6) return; }
-        if (FindWindowW(L"StarterAA", NULL)) { ask(L"Android Auto e' aperto: chiudilo e riprova.", MB_OK); return; }
-        if (!close_old()) { ask(L"Il pulsante non si chiude. Spegni e riaccendi l'autoradio, poi riprova.", MB_OK); return; }
-    } else if (ask(L"Copio Android Auto nella memoria dell'autoradio?\n" HOME, MB_YESNO) != 6) return;
-    memset(&fr, 0, sizeof fr); if (!GetDiskFreeSpaceExW(DISK, &fr, &to, &al) || (!fr.hi && fr.lo < 8u << 20)) { ask(L"Poco spazio sulla memoria 4 (servono 8 MB). Non ho scritto niente.", MB_OK); return; }
-    note_n = 0; add("Installazione di Android Auto\r\n"); busy(L"Controllo i file Renault, aspetta..."); factory_before(); busy(L"Copio...");
-    CreateDirectoryW(HOME, NULL); add("\r\nScritti:\r\n");
+        if (r == 7) { if (ask(TR(L"Lo rimuovo davvero?", L"Really remove it?"), MB_YESNO) == 6) uninstall(1); return; }
+        if ((x = foreign()) != NULL) { join(b, TR(L"Questo file e' stato cambiato dopo l'installazione. Lo sostituisco?\n", L"This file was changed after it was installed. Replace it?\n"), x); if (ask(b, MB_YESNO) != 6) return; }
+        if (FindWindowW(L"StarterAA", NULL)) { ask(TR(L"Android Auto e' aperto: chiudilo e riprova.", L"Android Auto is open: close it and try again."), MB_OK); return; }
+        if (!close_old()) { ask(TR(L"Il pulsante non si chiude. Spegni e riaccendi l'autoradio, poi riprova.", L"The button does not close. Switch the unit off and on, then try again."), MB_OK); return; }
+    } else if (ask(TR(L"Copio Android Auto nella memoria dell'autoradio?\n" HOME, L"Copy Android Auto into the memory of the unit?\n" HOME), MB_YESNO) != 6) return;
+    memset(&fr, 0, sizeof fr); if (!GetDiskFreeSpaceExW(DISK, &fr, &to, &al) || (!fr.hi && fr.lo < 8u << 20)) { ask(TR(L"Poco spazio sulla memoria 4 (servono 8 MB). Non ho scritto niente.", L"Not enough room in memory 4 (8 MB needed). Nothing was written."), MB_OK); return; }
+    note_n = 0; add(TR("Installazione di Android Auto\r\n", "Installing Android Auto\r\n")); busy(TR(L"Controllo i file Renault, aspetta...", L"Checking Renault's files, please wait...")); factory_before(); busy(TR(L"Copio...", L"Copying..."));
+    CreateDirectoryW(HOME, NULL); add(TR("\r\nScritti:\r\n", "\r\nWritten:\r\n"));
     for (i = 0; i < FILES; i++) {
         join(a, dir, files[i]); join(b, HOME L"\\", files[i]);
         if (here && there(b)) DeleteFileW(b);                                    /* ours, see above. A file that is still there makes copy fail */
-        if (!copy(a, b)) { int had = there(b); busy(NULL); join(a, had ? L"Esiste gia' e non lo sovrascrivo: " : L"Copia non riuscita: ", files[i]); ask(a, MB_OK); if (!here && !had) take_away(); return; }
+        if (!copy(a, b)) { int had = there(b); busy(NULL); join(a, had ? TR(L"Esiste gia' e non lo sovrascrivo: ", L"Already there, and I do not overwrite it: ") : TR(L"Copia non riuscita: ", L"Copying failed: "), files[i]); ask(a, MB_OK); if (!here && !had) take_away(); return; }
         add("  "); addw(b); add("\r\n");
     }
     write_list(); busy(NULL); boot_on(); if (boot_file() == 1) { add("  "); addw(BOOT); add("\r\n"); }
-    busy(L"Ricontrollo i file Renault, aspetta..."); bad = factory_after(&seen); busy(NULL); note_save();
-    if (bad) { ask(L"ATTENZIONE: un file Renault risulta diverso da prima. Guarda aa_controllo.txt sulla chiavetta e non spegnere.", MB_OK); return; }
-    if (!start(HOME L"\\aa_button.exe")) { ask(L"Copiato, ma il pulsante non parte.", MB_OK); return; }
-    ask(seen ? L"Fatto. File Renault controllati: invariati.\nTogli la chiavetta e premi il pulsante AA." : L"Fatto. Non ho potuto leggere i file Renault per confrontarli.\nTogli la chiavetta e premi il pulsante AA.", MB_OK);
+    busy(TR(L"Ricontrollo i file Renault, aspetta...", L"Checking Renault's files again, please wait...")); bad = factory_after(&seen); busy(NULL); note_save();
+    if (bad) { ask(TR(L"ATTENZIONE: un file Renault risulta diverso da prima. Guarda aa_controllo.txt sulla chiavetta e non spegnere.", L"WARNING: a file of Renault is not what it was before. Look at aa_check.txt on the stick and do not switch off."), MB_OK); return; }
+    if (!start(HOME L"\\aa_button.exe")) { ask(TR(L"Copiato, ma il pulsante non parte.", L"Copied, but the button does not start."), MB_OK); return; }
+    ask(seen ? TR(L"Fatto. File Renault controllati: invariati.\nTogli la chiavetta e premi il pulsante AA.", L"Done. Renault's files were checked: unchanged.\nRemove the stick and tap the AA button.") : TR(L"Fatto. Non ho potuto leggere i file Renault per confrontarli.\nTogli la chiavetta e premi il pulsante AA.", L"Done. I could not read Renault's files to compare them.\nRemove the stick and tap the AA button."), MB_OK);
 }
 
 static void text(HANDLE dc, const WCHAR *s, int y, int h, int size, u32 rgb) {
@@ -228,7 +229,7 @@ static void fill(HANDLE dc, int m, u32 rgb) { RECT r = {m, m, SIZE - m, SIZE - m
 static void go(void) {
     WCHAR p[MAX_PATH]; if (FindWindowW(L"StarterAA", NULL)) return;
     join(p, dir, L"aa_run.exe"); t_start = GetTickCount() | 1; InvalidateRect(wnd, NULL, FALSE); UpdateWindow(wnd);
-    if (!start(p)) { t_start = 0; ask(L"aa_run.exe non parte.", MB_OK); InvalidateRect(wnd, NULL, FALSE); }
+    if (!start(p)) { t_start = 0; ask(TR(L"aa_run.exe non parte.", L"aa_run.exe does not start."), MB_OK); InvalidateRect(wnd, NULL, FALSE); }
 }
 static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
     int x = (i16)lp, y = lp >> 16;
@@ -236,7 +237,7 @@ static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
     if (m == WM_CLOSE) { over = 1; return 0; }
     if (m == WM_PAINT) {
         PAINTSTRUCT ps; HANDLE dc = BeginPaint(h, &ps); fill(dc, 0, RGB(235, 238, 242)); fill(dc, 2, closing ? RGB(170, 40, 30) : t_start ? RGB(90, 96, 106) : RGB(28, 92, 160));
-        text(dc, closing ? L"X" : t_start ? L"..." : L"AA", 6, 42, 34, RGB(255, 255, 255)); text(dc, closing ? L"chiudi" : L"auto", 46, 22, 15, RGB(215, 222, 232)); EndPaint(h, &ps); return 0;
+        text(dc, closing ? L"X" : t_start ? L"..." : L"AA", 6, 42, 34, RGB(255, 255, 255)); text(dc, closing ? TR(L"chiudi", L"close") : L"auto", 46, 22, 15, RGB(215, 222, 232)); EndPaint(h, &ps); return 0;
     }
     if (m == WM_LBUTTONDOWN) { down = 1; moved = closing = 0; gx = x; gy = y; t_down = GetTickCount(); SetCapture(h); return 0; }
     if (m == WM_MOUSEMOVE && down) {
@@ -262,7 +263,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     p[0] = 0; GetModuleFileNameW(NULL, p, MAX_PATH); for (i = 0; p[i]; i++) if (p[i] == '\\') last = i;
     for (i = 0; i <= last; i++) dir[i] = p[i];
     dir[i] = 0;
-    if (!same(dir, HOME L"\\")) { if (same(p + last + 1, L"aa_rimuovi.exe")) uninstall(0); else if (!same(p + last + 1, L"ULC2_recovery.exe") || !by_itself()) install(); TerminateProcess(CE_CURPROC, 0); }
+    if (!same(dir, HOME L"\\")) { if (same(p + last + 1, L"aa_rimuovi.exe") || same(p + last + 1, L"aa_remove.exe")) uninstall(0); else if (!same(p + last + 1, L"ULC2_recovery.exe") || !by_itself()) install(); TerminateProcess(CE_CURPROC, 0); }
     if (FindWindowW(CLASS, NULL)) TerminateProcess(CE_CURPROC, 0);               /* one is enough */
     if (boot) {
         if (!boot_try()) TerminateProcess(CE_CURPROC, 0);

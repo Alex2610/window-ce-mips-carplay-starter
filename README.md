@@ -10,9 +10,9 @@ This is what was left over, in a good way, from getting CarPlay onto the factory
 
 ## This fork: Android Auto over USB (experimental)
 
-Wired Android Auto without a dongle for one unit: Renault MediaNav Evolution, software 9.1.3. In the car it starts, shows real pictures and keeps the connection; **it is not ready for use**. Status, open points, tests and what we learned about the USB stack: **[docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md)**. Only in a parked car.
+Wired Android Auto without a dongle for one unit: Renault MediaNav Evolution, software 9.1.3. In the car it shows the phone with little delay, plays its music over the cable, and can be installed with a floating button and an uninstaller. **It is still experimental**, tested on one car. The program speaks English or Italian. Status, open points, tests and what we learned about the USB stack: **[docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md)**. Only in a parked car.
 
-New here: `aa/` (protocol, TLS, program), `samples/aadrv` (USB driver), `samples/aa_usb` (cable test), `samples/aa_run` (the program), and CAVLC and colour support in `decoder/`. Unlike the original project, this fork does contain a USB driver with fixed addresses. It checks for that one software version and refuses to start on any other.
+New here: `aa/` (protocol, TLS, program), `samples/aadrv` (USB driver), `samples/aa_usb` (cable test), `samples/aa_run` (the program), `samples/aa_button` and `samples/aa_boot` (floating button, installer, uninstaller, start at power on), `samples/aa_sound` (sound test), and CAVLC and colour support in `decoder/`. Unlike the original project, this fork does contain a USB driver with fixed addresses. It checks for that one software version and refuses to start on any other.
 
 No certificate or private key is included. `aa/tls` holds parts of [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 2.28 with small changes, under its own licence (`aa/tls/LICENSE`). Android Auto is a trademark of Google LLC; this project has nothing to do with Google or Renault.
 
