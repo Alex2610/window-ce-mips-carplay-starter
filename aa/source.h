@@ -12,9 +12,10 @@ static int source_now(void) {
     if (!RegQueryValueExW(k, L"CURRENT_AUD_SRC", NULL, &t, &v, &n) && t == 4 && n == 4 && v <= 8) r = (int)v;
     RegCloseKey(k); return r;
 }
-/* the three messages we use. Everything else is refused here */
+/* the messages we use. Everything else is refused here */
 #define UNIT_SOURCE 100                         /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth */
 #define UNIT_VOICE 105                          /* 1: spoken directions start, 0: they end */
+#define UNIT_ASSISTANT 205                      /* 1: the voice assistant of the phone starts: the source goes silent and the microphone goes on, without a call. 0: it ends */
 #define UNIT_MEDIA_MUTE 139                     /* 1: media is silent (the unit does this when a USB player or an iPod pauses), 0: media can be heard */
 static int unit_known(void) {
     static const WCHAR want[] = L"9.1.3.0210"; WCHAR v[16]; DWORD t = 0, l = sizeof v - 2; HKEY k; i32 e; int i;
@@ -24,9 +25,16 @@ static int unit_known(void) {
     for (i = 0; !e && t == 1 && i < 11; i++) if (v[i] != want[i]) e = 1;
     return !e && t == 1;
 }
+/* 1: a call or the unit's own assistant is on, or we cannot tell. Then nobody may touch the microphone. The menu notes it in the registry; no such note: there was none yet */
+static int unit_talks(void) {
+    HKEY k; DWORD v = 0, t = 0, n = 4; i32 e = RegOpenKeyExW((HKEY)0x80000002u, L"LGE\\SystemStatus\\BTCall", 0, 0, &k);
+    if (e) return e != 2;                                                       /* 2: not found */
+    e = RegQueryValueExW(k, L"CallState", NULL, &t, &v, &n); RegCloseKey(k);
+    return e ? e != 2 : t != 4 || v != 0;
+}
 static int unit_tell(int what, int n) {
     HWND w = FindWindowW(L"MGRMCM", NULL);
-    if (!w || n < 0 || n > (what == UNIT_SOURCE ? 5 : 1) || (what != UNIT_SOURCE && what != UNIT_VOICE && what != UNIT_MEDIA_MUTE)) return 0;
+    if (!w || n < 0 || n > (what == UNIT_SOURCE ? 5 : 1) || (what != UNIT_SOURCE && what != UNIT_VOICE && what != UNIT_MEDIA_MUTE && what != UNIT_ASSISTANT)) return 0;
     if (!unit_known()) return 0;
     return PostMessageW(w, 0x8064, (u32)what << 16 | 21u << 8 | 4, n);           /* 21 = AppMain, the menu */
 }

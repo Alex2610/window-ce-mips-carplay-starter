@@ -26,7 +26,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Floating button at power on, without a stick | Works in the car |
 | Rear camera | Works in the car: the button and Android Auto make room for it |
 | A second session without switching the unit off | Works in the car |
-| Microphone | Not written. The channel opens and stays silent. Windows CE can hear the microphone: during a call it is sound input 1, at 8000 or 44100 Hz, in telephone quality, and the call goes on undisturbed (`samples/aa_mic`, heard in the car). Without a call input 1 delivers only zeros, so what is missing is how to switch it on. Input 2 is the sound of the call: whoever holds it before a call takes the microphone away from the call, so it must never be opened |
+| Microphone | Not written. The channel opens and stays silent. Windows CE can hear the microphone: during a call it is sound input 1, at 8000 or 44100 Hz, in telephone quality, and the call goes on undisturbed (`samples/aa_mic`, heard in the car). Without a call input 1 delivers only zeros, so it has to be switched on. The factory menu does that with one message when it starts the assistant of an iPhone; `samples/aa_mic` version 4 tries the same, not yet run in the car. Input 2 is the sound of the call: whoever holds it before a call takes the microphone away from the call, so it must never be opened |
 
 ## In the unit's memory, with a floating button
 

@@ -1,17 +1,16 @@
-/* aa_mic: can a program of ours hear the car's microphone? Version 1: two sound inputs, both only zeros. Version 2 had both open during a call: input 2 delivered the other person, and
- * the other person no longer heard the car. So one of the two touches the way of the microphone. Version 3 opens one at a time during a call and lists the mixer's lines and controls.
- * It only reads: it changes no setting and sends no message to the unit. While an input is open the other person may not hear the car; that ends when the program ends.
- * The first tap says that the call is on, X at the top right ends it.
+/* aa_mic: can a program of ours hear the car's microphone without a call? Versions 1 to 3: there are two sound inputs. Input 1 is the microphone, but only during a call; otherwise it
+ * delivers zeros. Input 2 is the sound of the call: whoever holds it before a call takes the microphone away from the call, so nothing here ever opens it.
+ * Version 4 switches the microphone on as the unit's menu does for the assistant of a phone (message 205, see source.h) and off again: silence, voice, silence. No phone needed.
+ * It refuses during a call. However it ends, it switches the microphone off. X at the top right ends it.
  * The recording functions are looked up by name while it runs, so nothing depends on their numbers */
 #include "wince.h"
 #include "report.h"
 #include "source.h"
 #include "lang.h"
 
-#define SECONDS 25                                                            /* for each step */
 #define STEPS 3
-static const struct { u32 dev, rate; u16 ch; } S[STEPS] = { {0, 8000, 1}, {0, 44100, 2}, {1, 8000, 1} };
-static HWND wnd; static int W, H, over, ended, heard; static u32 level, left, born; static int step = -1, called; static WCHAR dir[MAX_PATH];
+static const struct { u32 secs; int on; } S[STEPS] = { {4, 0}, {15, 1}, {4, 0} };
+static HWND wnd; static int W, H, over, ended, heard; static u32 level, left, born; static int step = -1, called, on; static WCHAR dir[MAX_PATH];
 static u32 (*in_count)(void); static u32 (*in_caps)(u32, void *, u32); static u32 (*in_open)(HANDLE *, u32, const WAVEFORMATEX *, u32, u32, u32);
 static u32 (*in_prepare)(HANDLE, WAVEHDR *, u32), (*in_unprepare)(HANDLE, WAVEHDR *, u32), (*in_add)(HANDLE, WAVEHDR *, u32), (*in_start)(HANDLE), (*in_reset)(HANDLE), (*in_close)(HANDLE);
 
@@ -33,11 +32,11 @@ static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
         box(dc, 0, 0, W, H, RGB(24, 27, 34));
         if (ended) text(dc, heard ? TR(L"Qualcosa si sente", L"There is some sound") : TR(L"Il microfono non si sente", L"The microphone is not heard"), 150, 70, 44, heard ? RGB(90, 200, 130) : RGB(230, 150, 70));
         else {
-            WCHAR t[] = TR(L"Passo 1 di 3: parla. Ti sentono?", L"Step 1 of 3: speak. Do they hear you?"); int k = level > 16000 ? 700 : level * 700 / 16000; if (level && k < 6) k = 6;
+            int k = level > 16000 ? 700 : level * 700 / 16000; if (level && k < 6) k = 6;
             box(dc, W - 100, 10, W - 10, 70, RGB(120, 50, 45)); { RECT q = {W - 100, 10, W - 10, 70}; SetTextColor(dc, RGB(255, 255, 255)); SetBkMode(dc, TRANSPARENT); DrawTextW(dc, L"X", -1, &q, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
-            if (step < 0) { text(dc, TR(L"Chiama. Quando rispondono, tocca lo schermo", L"Make a call. When they answer, tap the screen"), 150, 70, 32, RGB(255, 255, 255)); text(dc, n, 320, 60, 44, RGB(180, 186, 198)); EndPaint(h, &ps); return 0; }
-            t[TR(6, 5)] = (WCHAR)('1' + step); text(dc, t, 90, 60, 36, RGB(255, 255, 255)); text(dc, TR(L"Chiedi all'altra persona di stare zitta", L"Ask the other person to be silent"), 150, 40, 24, RGB(180, 186, 198));
-            box(dc, 48, 218, 752, 282, RGB(60, 66, 78)); box(dc, 50, 220, 50 + k, 280, step == 2 ? RGB(90, 160, 230) : RGB(90, 200, 130));
+            if (step < 0) { text(dc, TR(L"Tocca lo schermo per iniziare", L"Tap the screen to start"), 150, 70, 36, RGB(255, 255, 255)); text(dc, n, 320, 60, 44, RGB(180, 186, 198)); EndPaint(h, &ps); return 0; }
+            text(dc, S[step].on ? TR(L"PARLA ADESSO", L"SPEAK NOW") : TR(L"Aspetta...", L"Wait..."), 90, 70, 52, S[step].on ? RGB(255, 255, 255) : RGB(130, 136, 148));
+            box(dc, 48, 218, 752, 282, RGB(60, 66, 78)); box(dc, 50, 220, 50 + k, 280, RGB(90, 200, 130));
             text(dc, n, 320, 60, 44, RGB(180, 186, 198));
         }
         text(dc, ended ? TR(L"Tocca lo schermo per uscire", L"Tap the screen to leave") : L"", 410, 40, 22, RGB(130, 136, 148)); EndPaint(h, &ps); return 0;
@@ -85,35 +84,7 @@ static void hear(In *a) {
         a->blocks++; h->dwBytesRecorded = 0; h->dwFlags &= ~WHDR_DONE; in_add(a->w, h, sizeof(WAVEHDR)); a->next = (a->next + 1) % PARTS;
     }
 }
-/* what the sound driver says about its lines: names, kinds and present values. Nothing is set */
-typedef struct { u32 cb, dst, src, id, flags, user, kind, channels, connections, controls; WCHAR shorts[16], name[64]; u32 t_type, t_dev; u16 t_mid, t_pid; u32 t_ver; WCHAR t_name[32]; } MixLine;      /* 280 */
-typedef struct { u32 cb, id, type, flags, multiple; WCHAR shorts[16], name[64]; u32 bounds[6], metrics[6]; } MixControl;                                                                               /* 228 */
-static u32 (*mx_count)(void), (*mx_caps)(u32, void *, u32), (*mx_line)(HANDLE, MixLine *, u32), (*mx_controls)(HANDLE, void *, u32), (*mx_value)(HANDLE, void *, u32);
-static void mixer_line(u32 m, u32 dst, u32 src, u32 how) {
-    static MixLine l; static MixControl c[12]; u32 q[6], i, r, v[8];
-    memset(&l, 0, sizeof l); l.cb = sizeof l; l.dst = dst; l.src = src; r = mx_line((HANDLE)m, &l, how);
-    rpt_s(how ? TR("    sorgente ", "    source ") : TR("  linea ", "  line ")); rpt_u(how ? src : dst); if (r) { num(TR(" errore ", " error "), r); rpt_nl(); return; }
-    rpt_s(": "); rpt_w(l.name); rpt_s(TR(", tipo ", ", kind ")); rpt_x(l.kind); rpt_s(TR(", stato ", ", state ")); rpt_x(l.flags); num(TR(", canali ", ", channels "), l.channels); num(TR(", comandi ", ", controls "), l.controls); rpt_nl();
-    if (l.controls && l.controls <= 12) {
-        memset(c, 0, sizeof c); q[0] = 24; q[1] = l.id; q[2] = 0; q[3] = l.controls; q[4] = sizeof c[0]; q[5] = (u32)c; r = mx_controls((HANDLE)m, q, 0); if (r) { num(TR("      comandi: errore ", "      controls: error "), r); rpt_nl(); }
-        for (i = 0; !r && i < l.controls; i++) {
-            u32 e; rpt_s("      "); rpt_w(c[i].name); rpt_s(TR(", tipo ", ", type ")); rpt_x(c[i].type); rpt_s(TR(", limiti ", ", limits ")); rpt_x(c[i].bounds[0]); rpt_s(" "); rpt_x(c[i].bounds[1]);
-            if (!(c[i].flags & 2)) { memset(v, 0, sizeof v); q[0] = 24; q[1] = c[i].id; q[2] = 1; q[3] = 0; q[4] = 4; q[5] = (u32)v; e = mx_value((HANDLE)m, q, 0); if (e) num(TR(", valore: errore ", ", value: error "), e); else { rpt_s(TR(", valore ", ", value ")); rpt_x(v[0]); } }
-            rpt_nl();
-        }
-    }
-    if (!how) { u32 k, n = l.connections; for (k = 0; k < n && k < 12; k++) mixer_line(m, dst, k, 1); }
-}
-static void mixer(HMODULE core) {
-    static const struct { const WCHAR *n; void *to; } N[5] = { {L"mixerGetNumDevs", &mx_count}, {L"mixerGetDevCaps", &mx_caps}, {L"mixerGetLineInfo", &mx_line}, {L"mixerGetLineControls", &mx_controls}, {L"mixerGetControlDetails", &mx_value} };
-    u32 i, k, n, r, d; WAVEOUTCAPS c;
-    for (i = 0; i < 5; i++) { void *f = core ? GetProcAddressW(core, N[i].n) : NULL; *(void **)N[i].to = f; if (!f) { rpt_s(TR("mixer: funzione assente: ", "mixer: function not there: ")); rpt_w(N[i].n); rpt_nl(); return; } }
-    n = mx_count(); num("mixer ", n); rpt_nl(); rpt_flush();
-    for (i = 0; i < n && i < 4; i++) {
-        memset(&c, 0, sizeof c); r = mx_caps(i, &c, 80); d = *(u32 *)((u8 *)&c + 76); num(" mixer ", i + 1); rpt_s(": "); rpt_w(c.szPname); num(TR(", linee ", ", lines "), d); if (r) num(TR(", errore ", ", error "), r); rpt_nl();
-        for (k = 0; !r && k < d && k < 6; k++) { mixer_line(i, k, 0, 0); rpt_flush(); }
-    }
-}
+static void mic(int want) { int r; if (on == want) return; r = unit_tell(UNIT_ASSISTANT, want); if (r) on = want; num(want ? TR("microfono: acceso ", "microphone: on ") : TR("microfono: spento ", "microphone: off "), r); rpt_nl(); rpt_flush(); }
 int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     static const struct { const WCHAR *n; void *to; } N[9] = { {L"waveInGetNumDevs", &in_count}, {L"waveInGetDevCaps", &in_caps}, {L"waveInOpen", &in_open}, {L"waveInPrepareHeader", &in_prepare},
         {L"waveInUnprepareHeader", &in_unprepare}, {L"waveInAddBuffer", &in_add}, {L"waveInStart", &in_start}, {L"waveInReset", &in_reset}, {L"waveInClose", &in_close} };
@@ -121,7 +92,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     dir[0] = 0; GetModuleFileNameW(NULL, dir, MAX_PATH); rpt_open("aa_mic", dir, L"aa_mic_report.txt");
     for (i = k = 0; dir[i]; i++) if (dir[i] == '\\') k = i + 1;
     dir[k < MAX_PATH - 14 ? k : 0] = 0;
-    rpt_s(TR("aa_mic, versione 3", "aa_mic, version 3")); rpt_nl();
+    rpt_s(TR("aa_mic, versione 4", "aa_mic, version 4")); rpt_nl();
     born = GetTickCount(); W = GetSystemMetrics(SM_CXSCREEN); H = GetSystemMetrics(SM_CYSCREEN); memset(&wc, 0, sizeof wc);
     wc.lpfnWndProc = proc; wc.hInstance = inst; wc.lpszClassName = L"StarterMic"; RegisterClassW(&wc);
     wnd = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, L"aa_mic", WS_POPUP | WS_VISIBLE, 0, 0, W, H, NULL, NULL, inst, NULL);
@@ -129,22 +100,29 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     core = LoadLibraryW(L"coredll.dll");
     for (i = 0; i < 9; i++) { void *f = core ? GetProcAddressW(core, N[i].n) : NULL; *(void **)N[i].to = f; if (!f) { miss++; rpt_s(TR("funzione assente: ", "function not there: ")); rpt_w(N[i].n); rpt_nl(); } }
     if (!miss) { devs = in_count(); num(TR("ingressi audio ", "sound inputs "), devs); rpt_nl(); }
-    mixer(core); rpt_flush();
+    rpt_flush();
     { u32 t = GetTickCount(), n; while (devs && !over && !called && (n = GetTickCount() - t) < 180000) { left = 180 - n / 1000; InvalidateRect(wnd, NULL, FALSE); wait(250); } if (!called) over = 1; }
+    num(TR("sorgente ", "source "), source_now()); num(TR(", chiamata ", ", call "), unit_talks()); rpt_nl();
+    if (!over && (unit_talks() || !unit_known())) { rpt_s(TR("chiamata in corso o software diverso: non tocco niente", "a call is on, or other software: nothing is touched")); rpt_nl(); over = 1; }
     for (step = 0; step < STEPS && !over; step++) {
-        u32 t, line, n; level = 0; InvalidateRect(wnd, NULL, FALSE); num(TR("passo ", "step "), step + 1); num(TR(", sorgente ", ", source "), source_now()); rpt_nl();
-        if (S[step].dev >= devs || !listen(&in, S[step].dev, S[step].rate, S[step].ch)) { wait(1500); continue; }
-        rpt_flush(); t = line = GetTickCount(); rpt_s(TR("  livelli:", "  levels:"));
-        while (!over && (n = GetTickCount() - t) < SECONDS * 1000) {
-            wait(20); hear(&in); left = SECONDS - n / 1000;
-            if (GetTickCount() - line >= 500) { line = GetTickCount(); num(" ", in.top); level = in.top; in.top = 0; InvalidateRect(wnd, NULL, FALSE); }
+        u32 t, line, n; int sent = 0; level = 0; num(TR("passo ", "step "), step + 1); num(TR(", sorgente ", ", source "), source_now()); rpt_nl();
+        if (S[step].on) { left = 0; if (unit_talks()) break; mic(1); if (!on) break; }
+        InvalidateRect(wnd, NULL, FALSE); wait(S[step].on ? 1000 : 300);
+        if (listen(&in, 0, 16000, 1)) {
+            rpt_flush(); t = line = GetTickCount(); rpt_s(TR("  livelli:", "  levels:"));
+            while (!over && (n = GetTickCount() - t) < S[step].secs * 1000) {
+                wait(20); hear(&in); left = S[step].secs - n / 1000;
+                if (GetTickCount() - line >= 500) { line = GetTickCount(); num(" ", in.top); level = in.top; in.top = 0; InvalidateRect(wnd, NULL, FALSE); if (on && !sent && unit_talks()) { sent = 1; break; } }
+            }
+            rpt_nl(); in_reset(in.w); for (k = 0; k < PARTS; k++) in_unprepare(in.w, in.h + k, sizeof(WAVEHDR));
+            in_close(in.w); num(TR("  blocchi ", "  blocks "), in.blocks); num(TR(", massimo ", ", highest "), in.high); num(TR(", sorgente ", ", source "), source_now()); num(TR(", chiamata ", ", call "), sent); rpt_nl();
+            if (S[step].on && in.high > 300) heard = 1;
+            if (in.kept) { save(step + 1, &in.f, in.keep, in.kept); done++; }
+            VirtualFree(in.mem, 0, MEM_RELEASE); VirtualFree(in.keep, 0, MEM_RELEASE);
         }
-        rpt_nl(); in_reset(in.w); for (k = 0; k < PARTS; k++) in_unprepare(in.w, in.h + k, sizeof(WAVEHDR));
-        in_close(in.w); num(TR("  blocchi ", "  blocks "), in.blocks); num(TR(", massimo ", ", highest "), in.high); rpt_nl();
-        if (in.high > 300) heard = 1;
-        if (in.kept) { save(step + 1, &in.f, in.keep, in.kept); done++; }
-        VirtualFree(in.mem, 0, MEM_RELEASE); VirtualFree(in.keep, 0, MEM_RELEASE); rpt_flush(); wait(2500);
+        mic(0); rpt_flush(); wait(S[step].on ? 2500 : 300);
     }
+    mic(0);
     ended = 1; num(TR("registrazioni ", "recordings "), done); num(TR(", si sente qualcosa ", ", some sound "), heard); rpt_nl(); rpt_flush();
     InvalidateRect(wnd, NULL, FALSE); if (!over) wait(15000);
     rpt_close(); DestroyWindow(wnd); TerminateProcess(CE_CURPROC, 0); return 0;
