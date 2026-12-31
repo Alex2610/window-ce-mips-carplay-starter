@@ -43,6 +43,8 @@
 385	waveOutPrepareHeader
 386	waveOutUnprepareHeader
 387	waveOutWrite
+388	waveOutPause
+389	waveOutRestart
 390	waveOutReset
 399	waveOutOpen
 455	RegCloseKey

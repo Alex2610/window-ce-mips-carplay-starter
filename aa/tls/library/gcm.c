@@ -115,6 +115,10 @@ static int gcm_gen_table(mbedtls_gcm_context *ctx)
     return 0;
 }
 
+/* this project: see aa_gcm.c */
+void aa_gcm_table(mbedtls_gcm_context *g, const uint64_t *last4);
+void aa_gcm_blocks(mbedtls_gcm_context *g, size_t blocks, const unsigned char *in, unsigned char *out);
+static const uint64_t last4[16];
 int mbedtls_gcm_setkey(mbedtls_gcm_context *ctx,
                        mbedtls_cipher_id_t cipher,
                        const unsigned char *key,
@@ -151,6 +155,7 @@ int mbedtls_gcm_setkey(mbedtls_gcm_context *ctx,
     if ((ret = gcm_gen_table(ctx)) != 0) {
         return ret;
     }
+    aa_gcm_table(ctx, last4);
 
     return 0;
 }
@@ -341,6 +346,13 @@ int mbedtls_gcm_update(mbedtls_gcm_context *ctx,
     ctx->len += length;
 
     p = input;
+#ifndef AA_SLOW_GCM
+    if (length >= 16 && mbedtls_cipher_get_type(&ctx->cipher_ctx) <= MBEDTLS_CIPHER_AES_256_ECB && mbedtls_cipher_get_type(&ctx->cipher_ctx) >= MBEDTLS_CIPHER_AES_128_ECB) {
+        size_t whole = length & ~(size_t) 15;
+        aa_gcm_blocks(ctx, whole >> 4, p, out_p);
+        p += whole; out_p += whole; length -= whole;
+    }
+#endif
     while (length > 0) {
         use_len = (length < 16) ? length : 16;
 

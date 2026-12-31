@@ -150,6 +150,8 @@ u32 waveOutOpen(HANDLE *out, u32 id, const WAVEFORMATEX *, u32 cb, u32 inst, u32
 u32 waveOutPrepareHeader(HANDLE, WAVEHDR *, u32 cb);
 u32 waveOutWrite(HANDLE, WAVEHDR *, u32 cb);
 u32 waveOutUnprepareHeader(HANDLE, WAVEHDR *, u32 cb);
+u32 waveOutPause(HANDLE);
+u32 waveOutRestart(HANDLE);
 u32 waveOutReset(HANDLE);
 u32 waveOutClose(HANDLE);
 

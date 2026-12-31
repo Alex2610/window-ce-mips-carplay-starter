@@ -132,11 +132,29 @@ static int send1(const u8 *d, u32 n) {
     if (r[0] || r[1] != n) { out_dead = 1; sayx("scrittura USB, esito", r[0]); sayn("byte scritti", r[1]); sayn("su", n); return -1; }
     return 0;
 }
+/* Sending has a thread of its own. A transfer takes milliseconds, and whoever sends holds the lock that decrypting needs too: music and pictures stood still meanwhile.
+ * Every piece stays a transfer of its own, in the same order */
+#define OUTS 64
+typedef struct { u32 n; u8 d[AAD_BLOCK]; } Out;
+static Out *outq; static volatile u32 o_in, o_out; static volatile int stop_write; static HANDLE o_ev; static u32 o_most;
+static DWORD writer(void *arg) {
+    for (;;) {
+        if (o_out == o_in) { if (stop_write) return 0; WaitForSingleObject(o_ev, 100); continue; }
+        if (!out_dead) send1(outq[o_out % OUTS].d, outq[o_out % OUTS].n);
+        o_out++;                                                                /* only this thread writes o_out, only the holder of the lock writes o_in */
+    }
+}
+static int queue_out(const u8 *d, u32 n) {
+    u32 t = now(); Out *o = outq + o_in % OUTS;
+    while (o_in - o_out >= OUTS) { if (out_dead || now() - t > 3000) return -1; Sleep(1); }
+    if (out_dead) return -1;
+    memcpy(o->d, d, n); o->n = n; o_in++; if (o_in - o_out > o_most) o_most = o_in - o_out; SetEvent(o_ev); return 0;
+}
 static int on_send(void *u, const void *p, u32 n) {
     const u8 *d = p;
     while (n) {                                              /* a transfer that ends with a full packet of 512 has no visible end: never send such a last piece */
         u32 k = n > AAD_BLOCK ? AAD_BLOCK : n; if (k == n && !(k & 511)) k -= 4;
-        if (send1(d, k)) return -1;
+        if (queue_out(d, k)) return -1;
         d += k; n -= k;
     }
     return 0;
@@ -147,10 +165,21 @@ static int on_send(void *u, const void *p, u32 n) {
 static struct { u8 *d; u32 cap, n, t, ms; } slot[SLOTS]; static volatile u32 q_in, q_out; static u32 lost;
 static HANDLE ev_pic;
 static u32 clk(void) { LARGE c; QueryPerformanceCounter(&c); return c.lo >> 4 | c.hi << 28; }
+/* The phone may send a picture for every "shown" it got. In the car it had 16 on the way although we allow one, and the delay grew the longer it ran: it seems to send messages
+ * that it does not count while we answered all of them, and every such answer is one more picture that waits here. So: count what came and what was answered. More on the way than
+ * allowed = that many answers too many, and the next ones are kept back. A phone that counts like us never notices */
+static u32 v_got, v_done, v_debt, v_held, v_ms; static volatile int v_owe;
+static void got_one(void) { u32 k; EnterCriticalSection(&cs_q); v_got++; k = v_got - v_done; if (k > AAP_VIDEO_UNACKED && k - AAP_VIDEO_UNACKED > v_debt) v_debt = k - AAP_VIDEO_UNACKED; v_ms = now(); LeaveCriticalSection(&cs_q); }
+static void answer_one(void) {
+    int hold; EnterCriticalSection(&cs_q); v_done++; hold = v_debt > 0; if (hold) { v_debt--; v_held++; v_owe = 1; } LeaveCriticalSection(&cs_q);
+    if (!hold && aa && !over) aap_shown(aa);
+}
+/* and if that was one too many, the picture would stand: nothing came for a while and nothing is left to draw, so give one back */
+static void answer_owed(void) { if (v_owe && v_done == v_got && now() - v_ms > 300) { v_owe = 0; if (aa && !over) aap_shown(aa); } }
 static void on_video(void *u, const u8 *d, u32 n) {
-    u32 i = q_in % SLOTS;
-    if (q_in - q_out >= SLOTS) { lost++; aap_shown(aa); return; }
-    if (slot[i].cap < n) { if (slot[i].d) VirtualFree(slot[i].d, 0, MEM_RELEASE); slot[i].cap = (n + 65535) & ~65535u; slot[i].d = VirtualAlloc(NULL, slot[i].cap + 8192, MEM_COMMIT, PAGE_READWRITE); if (!slot[i].d) { slot[i].cap = 0; lost++; aap_shown(aa); return; } }
+    u32 i = q_in % SLOTS; got_one();
+    if (q_in - q_out >= SLOTS) { lost++; answer_one(); return; }
+    if (slot[i].cap < n) { if (slot[i].d) VirtualFree(slot[i].d, 0, MEM_RELEASE); slot[i].cap = (n + 65535) & ~65535u; slot[i].d = VirtualAlloc(NULL, slot[i].cap + 8192, MEM_COMMIT, PAGE_READWRITE); if (!slot[i].d) { slot[i].cap = 0; lost++; answer_one(); return; } }
     vbytes += n; memcpy(slot[i].d, d, n); slot[i].n = n; slot[i].t = clk(); slot[i].ms = now();
     EnterCriticalSection(&cs_q); q_in++; LeaveCriticalSection(&cs_q); SetEvent(ev_pic);
 }
@@ -176,7 +205,7 @@ static void pictures(void) {
     while (q_out != q_in) {
         u32 i = q_out % SLOTS, n = slot[i].n, k, s = 0; const u8 *d = slot[i].d; int ready = 0, behind = q_in - q_out > 1, told = 0, waited = cms(clk() - slot[i].t) > 800;
         if (stop_draw) return;
-        if (waited) late++; else { told = 1; if (aa && !over) aap_shown(aa); }
+        if (waited) late++; else { told = 1; answer_one(); }
         for (k = 0; k <= n; k++) {
             if (k < n && !(k + 3 <= n && !d[k] && !d[k + 1] && d[k + 2] == 1)) continue;
             if (s) {
@@ -187,7 +216,7 @@ static void pictures(void) {
             }
             s = k + 3; k += 2;
         }
-        if (!told && aa && !over) aap_shown(aa);
+        if (!told) answer_one();
         if (ready && phase != P_VIDEO && phase != P_END) { RECT all = {0, 0, PW, PH}; HANDLE b = CreateSolidBrush(0); phase = P_VIDEO; say("prima immagine"); sayn("colori (1 = gamma piena, 2 = BT.709)", h264_colour(dec)); FillRect(dc, &all, b); DeleteObject(b); }
         /* A phone that is faster than the decoder keeps the queue full for as long as the picture moves. "Skip while behind" alone then shows nothing at all, so: never skip for long */
 #ifdef AA_OLD_SKIP
@@ -205,27 +234,40 @@ static void pictures(void) {
 static DWORD drawer(void *arg) { while (!stop_draw) { pictures(); WaitForSingleObject(ev_pic, 50); } return 0; }
 
 /* ---------------------------------------------------------------- sound */
-#define ABUF 8
+#define ABUF 24
+#ifndef AA_CUSHION
+#define AA_CUSHION 250                          /* ms of sound to collect before it starts. It comes in pieces of 43 ms and not evenly: without a reserve every late piece is a gap */
+#endif
+#define AA_TOO_MUCH 700                         /* ms that wait: more is dropped, or the sound would stay behind for good */
 #define ASIZE 16384
-typedef struct { HANDLE h; int tried; WAVEHDR hdr[ABUF]; u8 *mem; int next; u32 dropped, bytes, wrote, bad, peak; } Snd;
+typedef struct { HANDLE h; int tried; WAVEHDR hdr[ABUF]; u8 *mem; int next, paused; u32 dropped, bytes, wrote, bad, peak, gaps, ms, per_ms; } Snd;
 static Snd snd[3]; static volatile int snd_started;                         /* the phone began to play */
+static u32 waiting(Snd *s) { u32 n = 0; int i; for (i = 0; i < ABUF; i++) if (!(*(volatile u32 *)&s->hdr[i].dwFlags & WHDR_DONE)) n += s->hdr[i].dwBufferLength; return n; }
+/* a short sound that ends before the reserve is full has to be heard too */
+static void sound_tick(void) { int i; for (i = 0; i < 3; i++) if (snd[i].h && snd[i].paused && now() - snd[i].ms > 300 && waiting(snd + i)) { snd[i].paused = 0; waveOutRestart(snd[i].h); } }
 static void on_audio(void *u, int ch, const u8 *d, u32 n) {
 #ifndef AA_NO_SOUND
     Snd *s = snd + (ch - AAP_MEDIA); int i; if (!n) snd_started = 1;
     if (!s->tried) {
         WAVEFORMATEX f; int rate, c; u32 r; s->tried = 1; aap_audio_rate(ch, &rate, &c); memset(&f, 0, sizeof f);
-        f.wFormatTag = 1; f.nChannels = (u16)c; f.nSamplesPerSec = rate; f.wBitsPerSample = 16; f.nBlockAlign = (u16)(2 * c); f.nAvgBytesPerSec = rate * 2 * c;
+        f.wFormatTag = 1; f.nChannels = (u16)c; f.nSamplesPerSec = rate; f.wBitsPerSample = 16; f.nBlockAlign = (u16)(2 * c); f.nAvgBytesPerSec = rate * 2 * c; s->per_ms = rate * 2 * c / 1000;
         s->mem = VirtualAlloc(NULL, ABUF * ASIZE, MEM_COMMIT, PAGE_READWRITE); r = s->mem ? waveOutOpen(&s->h, WAVE_MAPPER, &f, 0, 0, 0) : 7;
         if (r) { s->h = NULL; sayn("audio non disponibile, canale", ch); sayn("esito di waveOutOpen", r); }
         else for (i = 0; i < ABUF; i++) { s->hdr[i].lpData = (char *)s->mem + i * ASIZE; s->hdr[i].dwBufferLength = ASIZE; waveOutPrepareHeader(s->h, s->hdr + i, sizeof(WAVEHDR)); s->hdr[i].dwFlags |= WHDR_DONE; }
     }
     if (n) { const i16 *v = (const i16 *)d; u32 q; s->bytes += n; if (!((u32)d & 1)) for (q = 0; q < n / 2; q += 16) { u32 y = v[q] < 0 ? -v[q] : v[q]; if (y > s->peak) s->peak = y; } }
+    if (s->h && n) {
+        u32 left = waiting(s);
+        if (!left && !s->paused) { if (s->wrote && now() - s->ms < 1000) s->gaps++; s->paused = 1; waveOutPause(s->h); }
+        s->ms = now(); if (left > s->per_ms * AA_TOO_MUCH) { s->dropped++; return; }
+    }
     while (s->h && n) {
         WAVEHDR *h = s->hdr + s->next; u32 k = n > ASIZE ? ASIZE : n;
-        if (!(*(volatile u32 *)&h->dwFlags & WHDR_DONE)) { s->dropped++; return; }                /* never wait here: the pictures come through this thread too */
+        if (!(*(volatile u32 *)&h->dwFlags & WHDR_DONE)) { s->dropped++; break; }                /* never wait here: the pictures come through this thread too */
         memcpy(h->lpData, d, k); h->dwBufferLength = k; h->dwFlags &= ~WHDR_DONE; if (waveOutWrite(s->h, h, sizeof(WAVEHDR))) { s->bad++; h->dwFlags |= WHDR_DONE; } else s->wrote++;
         s->next = (s->next + 1) % ABUF; d += k; n -= k;
     }
+    if (s->h && s->paused && waiting(s) >= s->per_ms * AA_CUSHION) { s->paused = 0; waveOutRestart(s->h); }
 #endif
 }
 /* ---------------------------------------------------------------- the unit's sound source, see source.h */
@@ -301,7 +343,7 @@ static DWORD watcher(void *arg) {
     return 0;
 }
 static int session(void) {
-    static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached; HANDLE tr, tw; DWORD tid;
+    static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached; HANDLE tr, tw, to; DWORD tid;
     c.send = on_send; c.lock = on_lock; c.ms = on_ms; c.log = on_log; c.video = on_video; c.audio = on_audio; c.damage = on_damage;
 #ifndef AA_CABLE_ONLY
     { u32 n; c.cert = (const char *)load(L"\\Temp\\aa_cert.pem", &n); c.certlen = n + 1; c.key = (const char *)load(L"\\Temp\\aa_key.pem", &n); c.keylen = n + 1; if (!c.cert || !c.key) { say("certificato o chiave illeggibili"); return 0; } }
@@ -312,6 +354,8 @@ static int session(void) {
     say("invio la versione"); tell(L"Guarda il telefono e conferma, se chiede qualcosa");
     blk = VirtualAlloc(NULL, BLOCKS * sizeof(Block), MEM_COMMIT, PAGE_READWRITE); b_ev = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!blk || !b_ev) { say("memoria finita"); return 0; }
+    outq = VirtualAlloc(NULL, OUTS * sizeof(Out), MEM_COMMIT, PAGE_READWRITE); o_ev = CreateEventW(NULL, FALSE, FALSE, NULL); if (!outq || !o_ev || !(to = CreateThread(NULL, 0, writer, NULL, 0, &tid))) { say("memoria finita"); return 0; }
+    CeSetThreadPriority(to, 249);
     tr = CreateThread(NULL, 0, reader, NULL, 0, &tid); tw = CreateThread(NULL, 0, watcher, NULL, 0, &tid);
     if (!tr) { say("il thread di lettura non parte"); return 0; }
     CeSetThreadPriority(tr, 248); if (tw) CeSetThreadPriority(tw, 249);
@@ -338,8 +382,8 @@ static int session(void) {
         diag("H porta ", 1); dump(at);
     }
 #endif
-    stop_read = 1;
-    over = 1; reached = aap_state(aa); return reached;
+    over = 1; stop_write = 1; SetEvent(o_ev); WaitForSingleObject(to, 1500); stop_read = 1;
+    reached = aap_state(aa); return reached;
 }
 static DWORD work(void *arg) {
     AadState s; u32 seen = 0, since = now(), tries = 0, last = 99, asked = 0, seen_at = 0, step = 0;
@@ -410,7 +454,7 @@ static void average(const char *s, u32 t, u32 n) { if (n) sayn(s, t / n); }
 static void every10(void) {
     static u32 t0, p, s, b, d, sh, a; u32 t = now(); if (!t0) t0 = t; if (t - t0 < 10000) return;
     rpt_u((t - t_begin) / 1000); rpt_s(" s: arrivate "); rpt_u(pics - p); rpt_s(" mostrate "); rpt_u(shown - s); rpt_s(" video KB "); rpt_u((vbytes - b) >> 10); rpt_s(" tutto KB "); rpt_u((ring_n - a) >> 10);
-    rpt_s(" decodifica ms "); rpt_u((t_dec - d) / 100); rpt_s(" schermo ms "); rpt_u((t_show - sh) / 100); rpt_s(" attesa max ms "); rpt_u(w10); rpt_nl();
+    rpt_s(" decodifica ms "); rpt_u((t_dec - d) / 100); rpt_s(" schermo ms "); rpt_u((t_show - sh) / 100); rpt_s(" attesa max ms "); rpt_u(w10); rpt_s(" trattenuti "); rpt_u(v_held); rpt_s(" perse "); rpt_u(lost); rpt_s(" coda lettura "); rpt_u(b_in - b_out); rpt_s(" audio interrotto "); rpt_u(snd[0].gaps); rpt_nl();
     t0 = t; p = pics; s = shown; b = vbytes; d = t_dec; sh = t_show; a = ring_n; w10 = 0;
 }
 
@@ -433,7 +477,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 15 (" __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 16 (" __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say("memoria finita"); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -452,7 +496,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     while (!leave) {
         while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
         if (phase != P_END) {
-            if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); } if (snd_started) { snd_started = 0; if (!src_at) media_on(); } every10(); }
+            if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); } if (snd_started) { snd_started = 0; if (!src_at) media_on(); } sound_tick(); answer_owed(); every10(); }
             if (aa && !over && now() - ping > 1500) { ping = now(); aap_ping(aa); }
             if (corner && now() - corner > 3000) { corner = 0; quit = 1; }
             if (now() - t_begin > AA_MINUTES * 60000u) quit = 1;
@@ -461,7 +505,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
                 u32 r = 0; stop_draw = 1; SetEvent(ev_pic); if (td) WaitForSingleObject(td, 3000); phase = P_END; if (usb != INVALID_HANDLE_VALUE) { io(AAD_RELEASE, NULL, 0, &r, 4, NULL); sayn("pipe rilasciate, trasferimenti rimasti", r); }
                 quit = 1; if (th) WaitForSingleObject(th, 5000);
                 sound_off(); source_back();
-                if (written) { sayn("immagini", pics); sayn("immagini mostrate", shown); sayn("errori del decoder", errs); sayn("immagini perse", lost); sayn("blocchi ricalcolati e giusti", aa_tls_second_ok); sayn("blocchi rovinati e RIPARATI", aa_tls_mended); sayn("scritture USB", written); sayn("scritture non multiple di 4", uneven); sayn("scritture sbloccate da noi", kk.saved[0]); sayn("letture sbloccate da noi", kk.saved[1]); sayn("scritture perse e riagganciate", kk.linked[0]); sayn("letture perse e riagganciate", kk.linked[1]); sayn("scritture ferme oltre 60 ms", kk.stood); if (kk.stood) queue_say(); sayn("scritture ferme oltre 300 ms", stuck); sayn("coda di lettura, massimo", b_most); sayn("scrittura piu' lunga, ms", longest_out); sayn("attesa massima di un'immagine, ms", wait_max); if (touch_n) { sayn("dal tocco all'immagine, media ms", touch_sum / touch_n); sayn("dal tocco all'immagine, massimo ms", touch_max); } sayn("immagini che hanno fatto coda", late); average("attesa media di un'immagine, centesimi di ms", t_wait, pics); sayn("blocchi rovinati, usati lo stesso", aa_tls_damaged); sayn("blocchi ricevuti, KB", ring_n >> 10); average("decodifica, centesimi di ms", t_dec, pics); average("schermo, centesimi di ms", t_show, shown); for (i = 0; i < 3; i++) { sayn("audio, canale", AAP_MEDIA + i); sayn("  arrivati KB", snd[i].bytes >> 10); sayn("  volume massimo nei dati (0-32768)", snd[i].peak); sayn("  pezzi suonati", snd[i].wrote); sayn("  pezzi saltati", snd[i].dropped); sayn("  pezzi rifiutati da waveOut", snd[i].bad); } }
+                if (written) { sayn("immagini", pics); sayn("immagini mostrate", shown); sayn("errori del decoder", errs); sayn("immagini perse", lost); sayn("blocchi ricalcolati e giusti", aa_tls_second_ok); sayn("blocchi rovinati e RIPARATI", aa_tls_mended); sayn("scritture USB", written); sayn("scritture non multiple di 4", uneven); sayn("scritture sbloccate da noi", kk.saved[0]); sayn("letture sbloccate da noi", kk.saved[1]); sayn("scritture perse e riagganciate", kk.linked[0]); sayn("letture perse e riagganciate", kk.linked[1]); sayn("scritture ferme oltre 60 ms", kk.stood); if (kk.stood) queue_say(); sayn("scritture ferme oltre 300 ms", stuck); sayn("coda di scrittura, massimo", o_most); sayn("permessi in eccesso trattenuti", v_held); sayn("coda di lettura, massimo", b_most); sayn("scrittura piu' lunga, ms", longest_out); sayn("attesa massima di un'immagine, ms", wait_max); if (touch_n) { sayn("dal tocco all'immagine, media ms", touch_sum / touch_n); sayn("dal tocco all'immagine, massimo ms", touch_max); } sayn("immagini che hanno fatto coda", late); average("attesa media di un'immagine, centesimi di ms", t_wait, pics); sayn("blocchi rovinati, usati lo stesso", aa_tls_damaged); sayn("blocchi ricevuti, KB", ring_n >> 10); average("decodifica, centesimi di ms", t_dec, pics); average("schermo, centesimi di ms", t_show, shown); for (i = 0; i < 3; i++) { sayn("audio, canale", AAP_MEDIA + i); sayn("  arrivati KB", snd[i].bytes >> 10); sayn("  volume massimo nei dati (0-32768)", snd[i].peak); sayn("  pezzi suonati", snd[i].wrote); sayn("  pezzi saltati", snd[i].dropped); sayn("  interruzioni", snd[i].gaps); sayn("  pezzi rifiutati da waveOut", snd[i].bad); } }
                 if (usb != INVALID_HANDLE_VALUE) {
                     static u32 g[1 + 24 * 5]; if (io(AAD_LOG, NULL, 0, g, sizeof g, NULL)) { u32 k, z = g[0] < 24 ? g[0] : 24; EnterCriticalSection(&cs_log); for (k = 0; k < z; k++) { AadProbe *p = (AadProbe *)(g + 1) + k; rpt_s("probe "); rpt_x(p->ids); rpt_s(" if "); rpt_u(p->ifnum); rpt_s(" classe "); rpt_x(p->cls); rpt_s(" ep "); rpt_u(p->eps); rpt_s(" punti "); rpt_u(p->score); rpt_nl(); } LeaveCriticalSection(&cs_log); }
                 }

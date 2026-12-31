@@ -122,6 +122,7 @@ class Module:
 class Emu:
     def __init__(self, exe, screen=(800, 480), taps=(), quiet=False):
         self.mu = Uc(UC_ARCH_MIPS, UC_MODE_MIPS32 + UC_MODE_LITTLE_ENDIAN)
+        for i in range(32): self.mu.mem_map(STACKS + i * STACK_SIZE * 2, STACK_SIZE)
         self.quiet, self.folder, self.exe = quiet, os.path.dirname(os.path.abspath(exe)), os.path.basename(exe)
         self.stubs, self.stub_at, self.lists, self.missing = {}, {}, {}, set()
         self.mu.mem_map(STUBS, 0x10000)
@@ -183,7 +184,7 @@ class Emu:
 
     def thread(self, pc, arg):
         n = len(self.threads)
-        self.mu.mem_map(STACKS + n * STACK_SIZE * 2, STACK_SIZE)
+        if n >= 32: self.mu.mem_map(STACKS + n * STACK_SIZE * 2, STACK_SIZE)          # the first ones are there from the beginning: a new mapping while code runs can crash Unicorn
         t = Thread(n, pc, arg, STACKS + n * STACK_SIZE * 2 + STACK_SIZE - 0x100)
         self.threads.append(t)
         return t
@@ -523,7 +524,7 @@ class Emu:
         return 0
 
     def api_waveOutPrepareHeader(self, a): return 0
-    api_waveOutUnprepareHeader = api_waveOutReset = api_waveOutPrepareHeader
+    api_waveOutUnprepareHeader = api_waveOutReset = api_waveOutPause = api_waveOutRestart = api_waveOutPrepareHeader
     def api_waveOutWrite(self, a): return self.w32(a(1) + 16, self.r32(a(1) + 16) | 1) or 0
     def api_waveOutClose(self, a): return self.close(a(0)) and 0
 

@@ -8,18 +8,18 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 15)
+## Status (31 December 2026, version 16)
 
 | Part | State |
 |---|---|
 | USB connection, switch to accessory mode | Works in the car |
 | Unplugging is noticed, the USB stick works again afterwards | Works in the car |
 | TLS and certificate | Accepted by the phone |
-| Video, 800×480 | Works in the car, no decoder errors. In version 11 about 120 ms from arrival to screen, of which 24 ms decoding and 17 ms drawing. Version 12 avoids the queue and gives touch its own thread, not measured in the car yet |
+| Video, 800×480 | Works in the car, no decoder errors. In version 15, with music, the delay grew up to 3 seconds and pictures were lost. Version 16 keeps back the answers that let the phone send too much, sends in a thread of its own and decrypts faster. Not in the car yet |
 | Damaged data that arrives | Found and repaired, all of them (37 in the longest session). The original project saw the same fault on another unit |
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator, not confirmed in the car |
-| Sound over USB | Data arrives, never heard. Music plays in the car if Bluetooth is chosen as the source. Version 13 asks the unit for that source when the picture starts and puts the previous one back at the end. In the car the radio stopped and came back when the phone was unplugged, but no music was heard. `samples/aa_sound` tests the unit's sound outputs without a phone, and the report says how much sound arrives. Probable cause: the unit keeps media silent after a player has paused, and its menu lifts that when it starts one. Version 15 does the same. Emulator only so far. It does this only if MicomManager reports version 9.1.3.0210, otherwise it leaves the source alone |
+| Sound over USB | Heard in the car with version 15, with interruptions. The program chooses the Bluetooth source, lifts the unit's media mute, plays on the first sound device and puts the old source back at the end. Only if MicomManager reports version 9.1.3.0210. Version 16 collects 250 ms of sound before it plays, not in the car yet. Announced as spoken directions, sound is heard too (`samples/aa_sound`), and the radio is silent meanwhile |
 | Microphone | Not written. The channel opens and stays silent |
 
 ## Still to do
