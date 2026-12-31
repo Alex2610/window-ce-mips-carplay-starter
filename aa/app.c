@@ -380,7 +380,13 @@ static void source_back(void) {                                                 
 #define MPARTS 10
 #define MSIZE 2048                                                            /* 64 ms */
 static volatile int mic_want, mic_stop, mic_ask; static HANDLE mic_ev; static u32 mic_times, mic_sent, mic_peak, mic_late;
-static void on_mic(void *u, int on) { mic_want = on; if (on) mic_ask++; if (mic_ev) SetEvent(mic_ev); }
+static HANDLE mic_th; static DWORD hearer(void *);
+/* The thread only exists from the first time that the phone wants to listen: until then this program does what it did without a microphone */
+static void on_mic(void *u, int on) {
+    DWORD tid; mic_want = on; if (on) mic_ask++;
+    if (on && !mic_th && !mic_stop) { if (!mic_ev) mic_ev = CreateEventW(NULL, FALSE, FALSE, NULL); if (mic_ev) mic_th = CreateThread(NULL, 0, hearer, NULL, 0, &tid); if (mic_th) CeSetThreadPriority(mic_th, 248); }
+    if (mic_ev) SetEvent(mic_ev);
+}
 static u32 (*wi_open)(HANDLE *, u32, const WAVEFORMATEX *, u32, u32, u32), (*wi_prepare)(HANDLE, WAVEHDR *, u32), (*wi_unprepare)(HANDLE, WAVEHDR *, u32), (*wi_add)(HANDLE, WAVEHDR *, u32), (*wi_start)(HANDLE), (*wi_reset)(HANDLE), (*wi_close)(HANDLE);
 static int mic_ready(void) {
     static const struct { const WCHAR *n; void *to; } N[7] = { {L"waveInOpen", &wi_open}, {L"waveInPrepareHeader", &wi_prepare}, {L"waveInUnprepareHeader", &wi_unprepare}, {L"waveInAddBuffer", &wi_add}, {L"waveInStart", &wi_start}, {L"waveInReset", &wi_reset}, {L"waveInClose", &wi_close} };
@@ -473,7 +479,7 @@ static DWORD watcher(void *arg) {
 static volatile u32 gone_at;                                  /* the phone left in the middle: the driver's count of changes then. */
 static int again;                                                             /* this program was started by the one before, which lost the phone */
 static int session(void) {
-    static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached, back = 0; HANDLE tr, tw, to, tm = NULL; DWORD tid; static int times; u32 change = state(&s) ? s.change : 0;
+    static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached, back = 0; HANDLE tr, tw, to; DWORD tid; static int times; u32 change = state(&s) ? s.change : 0;
     c.send = on_send; c.lock = on_lock; c.ms = on_ms; c.log = on_log; c.video = on_video; c.audio = on_audio; c.mic = on_mic; c.damage = on_damage;
 #ifndef AA_CABLE_ONLY
     { u32 n; c.cert = (const char *)load(L"\\Temp\\aa_cert.pem", &n); c.certlen = n + 1; c.key = (const char *)load(L"\\Temp\\aa_key.pem", &n); c.keylen = n + 1; if (!c.cert || !c.key) { say(TR("certificato o chiave illeggibili", "certificate or key cannot be read")); return 0; } }
@@ -489,7 +495,6 @@ static int session(void) {
     tr = CreateThread(NULL, 0, reader, NULL, 0, &tid); tw = CreateThread(NULL, 0, watcher, NULL, 0, &tid);
     if (!tr) { say(TR("il thread di lettura non parte", "the reading thread does not start")); return 0; }
     CeSetThreadPriority(tr, 248); if (tw) CeSetThreadPriority(tw, 249);
-    mic_ev = CreateEventW(NULL, FALSE, FALSE, NULL); if (mic_ev) tm = CreateThread(NULL, 0, hearer, NULL, 0, &tid); if (tm) CeSetThreadPriority(tm, 248);
     if (aap_start(aa) == 0) while (!(quit && bye_at && now() - bye_at > 2000)) {                             /* the goodbye still needs somebody who reads */
         Block *b; u32 n;
         if (out_dead) break;
@@ -513,17 +518,17 @@ static int session(void) {
         diag(TR("H porta ", "H port "), 1); dump(at);
     }
 #endif
-    if (!quit && !bye_at && state(&s) && s.change != change) { diag(TR("P porta ", "P port "), 1); sayx(TR("sorgente nel registro", "source in the registry"), raw_source()); sayn(TR("chiamata", "call"), unit_talks()); if (pics) gone_at = change + 1; }                  /* the coming back counts once more */
+    if (!quit && !bye_at && state(&s) && s.change != change) { diag(TR("P porta ", "P port "), 1); sayx(TR("sorgente nel registro", "source in the registry"), raw_source()); sayn(TR("chiamata", "call"), unit_talks()); neighbours(); if (pics) gone_at = change + 1; }                  /* the coming back counts once more */
     /* The phone may go away in the first second and come back as an accessory by itself, once its Android Auto has started (seen in the car, with the unit's own programs running).
      * Nothing was shown yet, so everything can begin again */
     if (!pics && !quit && !bye_at && ++times <= 4) { Sleep(300); back = state(&s) && (s.kind != AAD_ACCESSORY || s.change != change); }
     if (!back) over = 1;
-    mic_stop = 1; if (tm) { SetEvent(mic_ev); WaitForSingleObject(tm, 4000); }                   /* first of all: the microphone off */
+    mic_stop = 1; if (mic_th) { SetEvent(mic_ev); WaitForSingleObject(mic_th, 4000); }                   /* first of all: the microphone off */
     stop_write = 1; SetEvent(o_ev); WaitForSingleObject(to, 1500); stop_read = 1;
     if (back) {
         WaitForSingleObject(tr, 12000); if (tw) WaitForSingleObject(tw, 2000);
         say(TR("il telefono si e' staccato all'inizio: aspetto che torni", "the phone went away at the start: waiting for it to come back")); tell(TR(L"Il telefono si ricollega, aspetta...", L"The phone connects again, please wait..."));
-        CloseHandle(to); CloseHandle(tr); if (tw) CloseHandle(tw); if (tm) CloseHandle(tm);
+        CloseHandle(to); CloseHandle(tr); if (tw) CloseHandle(tw); if (mic_th) { CloseHandle(mic_th); mic_th = NULL; }
         VirtualFree(blk, 0, MEM_RELEASE); VirtualFree(outq, 0, MEM_RELEASE); if (ring) VirtualFree(ring, 0, MEM_RELEASE); CloseHandle(b_ev); CloseHandle(o_ev); if (mic_ev) { HANDLE e = mic_ev; mic_ev = NULL; CloseHandle(e); }
         b_in = b_out = o_in = o_out = ring_n = 0; stop_write = stop_read = 0; mic_stop = mic_want = 0; out_dead = 0; out_since = 0;
         aa = NULL;                                                              /* not closed: the main thread may be looking at it. 100 KB, four times at most */
@@ -639,8 +644,8 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 23 (", "Android Auto for MediaNav, version 23 (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
-    sayx(TR("sorgente nel registro", "source in the registry"), raw_source()); neighbours();
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 24 (", "Android Auto for MediaNav, version 24 (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
+    sayx(TR("sorgente nel registro", "source in the registry"), raw_source());
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
