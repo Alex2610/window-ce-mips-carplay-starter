@@ -28,6 +28,9 @@ void aa_free(void *p) { if (p) LocalFree(p); }
 static HWND wnd; static HANDLE dc, mdc, usb = INVALID_HANDLE_VALUE, ev; static u8 *bits;
 static CRITICAL_SECTION cs_send, cs_log, cs_q;
 static volatile int phase, quit, over, bye_at; enum { P_TEXT, P_VIDEO, P_END };
+/* The picture of the rear camera is the window "RVC WND" of MicomManager. While it is there nothing of ours may lie above it, whatever else happens */
+static volatile int cam;
+static int camera(void) { HWND w = FindWindowW(L"RVC WND", NULL); return w && IsWindowVisible(w); }
 static int home;                              /* started from the unit's own memory: no stick to take out, no photo, ends by itself when the phone goes */
 #define HOME L"\\Storage Card4\\"
 static Aap *volatile aa; static WCHAR from[MAX_PATH]; static u32 t_begin;
@@ -201,7 +204,7 @@ static void show(const H264Pic *p) {
         if (bx1 >= 0) {                                                         /* rows with much the same extent go to the screen in one piece */
             int n0 = x0 < bx0 ? x0 : bx0, n1 = x1 > bx1 ? x1 : bx1;
             if (x1 >= 0 && (n1 - n0 + 1) * (y - by0 + 1) <= (bx1 - bx0 + 1) * (y - by0) + (x1 - x0 + 1) + 16) { bx0 = n0; bx1 = n1; continue; }
-            BitBlt(dc, bx0 * 16, by0 * 16, (bx1 - bx0 + 1) * 16, (y - by0) * 16, mdc, bx0 * 16, by0 * 16, SRCCOPY); bx1 = -1;
+            if (!cam) BitBlt(dc, bx0 * 16, by0 * 16, (bx1 - bx0 + 1) * 16, (y - by0) * 16, mdc, bx0 * 16, by0 * 16, SRCCOPY); bx1 = -1;
         }
         if (x1 >= 0) { bx0 = x0; bx1 = x1; by0 = y; }
     }
@@ -225,7 +228,7 @@ static void pictures(void) {
             s = k + 3; k += 2;
         }
         if (!told) answer_one();
-        if (ready && phase != P_VIDEO && phase != P_END) { RECT all = {0, 0, PW, PH}; HANDLE b = CreateSolidBrush(0); phase = P_VIDEO; say("prima immagine"); sayn("colori (1 = gamma piena, 2 = BT.709)", h264_colour(dec)); FillRect(dc, &all, b); DeleteObject(b); }
+        if (ready && phase != P_VIDEO && phase != P_END) { RECT all = {0, 0, PW, PH}; HANDLE b = CreateSolidBrush(0); phase = P_VIDEO; say("prima immagine"); sayn("colori (1 = gamma piena, 2 = BT.709)", h264_colour(dec)); if (!cam) FillRect(dc, &all, b); DeleteObject(b); }
         /* A phone that is faster than the decoder keeps the queue full for as long as the picture moves. "Skip while behind" alone then shows nothing at all, so: never skip for long */
 #ifdef AA_OLD_SKIP
         if (ready && !behind && phase == P_VIDEO) {
@@ -450,7 +453,7 @@ static void paint(HWND h) {
     }
     EndPaint(h, &ps);
 }
-static u32 corner, moved; static int down, lx, ly, leave, cancelled;
+static u32 corner, moved; static int down, lx, ly, leave, cancelled; static u32 cam_at;
 static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
     int x = (i16)lp, y = lp >> 16;
     if (m == WM_ERASEBKGND) return 1;
@@ -491,7 +494,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 17 (" __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 18 (" __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say("memoria finita"); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -509,6 +512,11 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     else CeSetThreadPriority(th, 250);                                          /* normal is 251. The one that reads goes before the pictures: it waited 20 ms for every 4 KB */
     while (!leave) {
         while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
+        if (now() - cam_at >= 50) {
+            int v = camera(); cam_at = now();
+            if (v && !cam) { cam = 1; ShowWindow(wnd, SW_HIDE); if (down) { down = 0; corner = 0; aap_touch(aa, lx, ly, AAP_TOUCH_UP); } say("retrocamera: ci togliamo"); }
+            else if (!v && cam) { ShowWindow(wnd, 8); cam = 0; InvalidateRect(wnd, NULL, FALSE); say("retrocamera finita"); }          /* 8: show, without the focus */
+        }
         if (phase != P_END) {
             if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); } if (snd_started) { snd_started = 0; if (!src_at) media_on(); } sound_tick(); answer_owed(); every10(); }
             if (aa && !over && now() - ping > 1500) { ping = now(); aap_ping(aa); }

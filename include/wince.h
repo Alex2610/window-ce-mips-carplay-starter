@@ -190,6 +190,7 @@ u16 RegisterClassW(const WNDCLASSW *);
 HWND CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, i32 x, i32 y, i32 w, i32 h, HWND parent, HANDLE menu, HINSTANCE inst, void *param);
 i32 DefWindowProcW(HWND, u32, u32, i32);
 HWND FindWindowW(LPCWSTR cls, LPCWSTR title);
+BOOL IsWindowVisible(HWND);
 BOOL PostMessageW(HWND, u32, u32, i32);
 BOOL DestroyWindow(HWND);
 BOOL ShowWindow(HWND, i32);

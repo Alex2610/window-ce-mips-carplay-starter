@@ -90,6 +90,7 @@
 865	PostMessageW
 870	TranslateMessage
 885	GetSystemMetrics
+886	IsWindowVisible
 895	CreateFontIndirectW
 903	BitBlt
 910	CreateCompatibleDC

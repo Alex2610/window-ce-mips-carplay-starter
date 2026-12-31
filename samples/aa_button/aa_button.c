@@ -103,7 +103,7 @@ static i32 proc(HWND h, u32 m, u32 wp, i32 lp) {
     return DefWindowProcW(h, m, wp, lp);
 }
 int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
-    WNDCLASSW wc; MSG m; int i, last = 0, hidden = 0; u32 n = 0, look = 0, front = 0; WCHAR p[MAX_PATH]; void *d;
+    WNDCLASSW wc; MSG m; int i, last = 0, hidden = 0, cam = 0; u32 n = 0, look = 0, front = 0; WCHAR p[MAX_PATH]; void *d;
     p[0] = 0; GetModuleFileNameW(NULL, p, MAX_PATH); for (i = 0; p[i]; i++) if (p[i] == '\\') last = i;
     for (i = 0; i <= last; i++) dir[i] = p[i];
     dir[i] = 0;
@@ -119,8 +119,12 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
         u32 t = GetTickCount();
         while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
         if (down && !moved && !closing && t - t_down > 3000) { closing = 1; InvalidateRect(wnd, NULL, FALSE); }
+        {                                                                       /* "RVC WND" is the picture of the rear camera: nothing may lie above it */
+            HWND r = FindWindowW(L"RVC WND", NULL); int c = r && IsWindowVisible(r);
+            if (c != cam) { cam = c; look = t - 1000; if (c) { ShowWindow(wnd, SW_HIDE); hidden = 1; down = closing = 0; } }
+        }
         if (t - look > 500) {
-            int run = FindWindowW(L"StarterAA", NULL) != NULL; look = t;
+            int run = cam || FindWindowW(L"StarterAA", NULL) != NULL; look = t;
             if (run != hidden) { hidden = run; ShowWindow(wnd, run ? SW_HIDE : 8); }                          /* 8: show without the focus */
             if (t_start && (run || t - t_start > 15000)) { t_start = 0; InvalidateRect(wnd, NULL, FALSE); }
             if (!run && !down && t - front > 2000) { front = t; SetWindowPos(wnd, (HWND)-1, 0, 0, 0, 0, 0x13); }     /* to the front again, some page may have come above */

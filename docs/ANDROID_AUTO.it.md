@@ -8,7 +8,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 17)
+## Stato (31 dicembre 2026, versione 18)
 
 | Parte | Stato |
 |---|---|
@@ -27,6 +27,8 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 `aa_button.exe` avviato dalla chiavetta propone di copiare Android Auto in `\Storage Card4\AndroidAuto`, e in seguito di aggiornarlo o rimuoverlo. Scrive solo in quella cartella e prima chiede. Avviato da lì mostra un piccolo pulsante sopra tutto il resto: un tocco avvia Android Auto, che aspetta il telefono. Si trascina per spostarlo e si tiene premuto 3 secondi per chiuderlo. Niente parte da solo all'accensione: `aa_button.exe` va avviato una volta.
 
 Da lì `aa_run.exe` si chiude da solo quando il telefono viene staccato, rinuncia dopo dieci minuti senza telefono, non ha limite di tempo con il telefono collegato e lascia `aa_report.txt` in quella cartella. Al telefono viene detto sempre che l'auto è parcheggiata, quindi i suoi blocchi durante la guida non funzionano: non usarlo guidando. Per ora provato solo nell'emulatore.
+
+Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il pulsante si nascondono e la musica continua. Per ora provato solo nell'emulatore: controllalo da fermo prima di farci affidamento.
 
 ## Che cosa manca
 

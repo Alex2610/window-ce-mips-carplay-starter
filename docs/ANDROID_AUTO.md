@@ -8,7 +8,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 17)
+## Status (31 December 2026, version 18)
 
 | Part | State |
 |---|---|
@@ -27,6 +27,8 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 `aa_button.exe` started from the stick offers to copy Android Auto to `\Storage Card4\AndroidAuto`, and later to update or remove it. It writes only in that folder and asks first. Started from there it shows a small button above everything: a tap starts Android Auto, which waits for the phone. Drag it to move it, hold it for 3 seconds to close it. Nothing starts by itself when the unit is switched on: `aa_button.exe` has to be started once.
 
 From there `aa_run.exe` ends by itself when the phone goes, gives up after ten minutes without a phone, has no time limit while a phone is connected, and leaves `aa_report.txt` in that folder. The phone is told that the car is parked at all times, so its own limits while driving do not work: do not operate it while driving. Emulator only so far.
+
+While the rear camera is on the screen (window `RVC WND`), Android Auto and the button hide themselves, and the music goes on. Emulator only so far: check it with the car standing before you rely on it.
 
 ## Still to do
 
