@@ -38,5 +38,7 @@ void aap_touch(Aap *, int x, int y, int action);
 void aap_shown(Aap *);
 void aap_ping(Aap *);
 void aap_bye(Aap *);
+int aap_music_asked(const Aap *);                                            /* counts how often the phone wanted to be the one that plays */
+void aap_music_lost(Aap *);                                                   /* somebody chose the radio: the phone pauses its music, and may still speak */
 void aap_audio_rate(int channel, int *rate, int *channels);
 #endif

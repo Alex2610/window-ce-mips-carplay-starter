@@ -246,6 +246,9 @@ static void pictures(void) {
 static DWORD drawer(void *arg) { while (!stop_draw) { pictures(); WaitForSingleObject(ev_pic, 50); } return 0; }
 
 /* ---------------------------------------------------------------- sound */
+#ifndef AA_SOURCE
+#define AA_SOURCE 5                             /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth. -1: leave it alone */
+#endif
 #define ABUF 24
 #ifndef AA_CUSHION
 #define AA_CUSHION 250                          /* ms of sound to collect before it starts. It comes in pieces of 43 ms and not evenly: without a reserve every late piece is a gap */
@@ -253,13 +256,16 @@ static DWORD drawer(void *arg) { while (!stop_draw) { pictures(); WaitForSingleO
 #define AA_TOO_MUCH 700                         /* ms that wait: more is dropped, or the sound would stay behind for good */
 #define ASIZE 16384
 typedef struct { HANDLE h; int tried; WAVEHDR hdr[ABUF]; u8 *mem; int next, paused; u32 dropped, bytes, wrote, bad, peak, gaps, ms, per_ms; } Snd;
-static Snd snd[3]; static volatile int snd_started;                         /* the phone began to play */
+static Snd snd[3]; static volatile int snd_started;                         /* one bit for each channel: the phone began to play */
+#define TALK (AAP_SPEECH - AAP_MEDIA)
+static volatile int src_was = -1, voice, may_speak = 1, talk;               /* see "the unit's sound source" below. may_speak = 0: the voice waits until the unit has made room */
 static u32 waiting(Snd *s) { u32 n = 0; int i; for (i = 0; i < ABUF; i++) if (!(*(volatile u32 *)&s->hdr[i].dwFlags & WHDR_DONE)) n += s->hdr[i].dwBufferLength; return n; }
 /* a short sound that ends before the reserve is full has to be heard too */
-static void sound_tick(void) { int i; for (i = 0; i < 3; i++) if (snd[i].h && snd[i].paused && now() - snd[i].ms > 300 && waiting(snd + i)) { snd[i].paused = 0; waveOutRestart(snd[i].h); } }
+static void sound_tick(void) { int i; for (i = 0; i < 3; i++) if (snd[i].h && snd[i].paused && (i != TALK || may_speak) && now() - snd[i].ms > 300 && waiting(snd + i)) { snd[i].paused = 0; waveOutRestart(snd[i].h); } }
 static void on_audio(void *u, int ch, const u8 *d, u32 n) {
 #ifndef AA_NO_SOUND
-    Snd *s = snd + (ch - AAP_MEDIA); int i; if (!n) snd_started = 1;
+    Snd *s = snd + (ch - AAP_MEDIA); int i, late = ch == AAP_SPEECH ? 4000 : AA_TOO_MUCH; if (!n) snd_started |= 1 << (ch - AAP_MEDIA);
+    if (ch == AAP_SPEECH) { talk = 1; if (!voice && src_was >= 0 && src_was != AA_SOURCE) may_speak = 0; }
     if (!s->tried) {
         WAVEFORMATEX f; int rate, c; u32 r; s->tried = 1; aap_audio_rate(ch, &rate, &c); memset(&f, 0, sizeof f);
         f.wFormatTag = 1; f.nChannels = (u16)c; f.nSamplesPerSec = rate; f.wBitsPerSample = 16; f.nBlockAlign = (u16)(2 * c); f.nAvgBytesPerSec = rate * 2 * c; s->per_ms = rate * 2 * c / 1000;
@@ -271,7 +277,7 @@ static void on_audio(void *u, int ch, const u8 *d, u32 n) {
     if (s->h && n) {
         u32 left = waiting(s);
         if (!left && !s->paused) { if (s->wrote && now() - s->ms < 1000) s->gaps++; s->paused = 1; waveOutPause(s->h); }
-        s->ms = now(); if (left > s->per_ms * AA_TOO_MUCH) { s->dropped++; return; }
+        s->ms = now(); if (left > s->per_ms * late) { s->dropped++; return; }
     }
     while (s->h && n) {
         WAVEHDR *h = s->hdr + s->next; u32 k = n > ASIZE ? ASIZE : n;
@@ -279,29 +285,53 @@ static void on_audio(void *u, int ch, const u8 *d, u32 n) {
         memcpy(h->lpData, d, k); h->dwBufferLength = k; h->dwFlags &= ~WHDR_DONE; if (waveOutWrite(s->h, h, sizeof(WAVEHDR))) { s->bad++; h->dwFlags |= WHDR_DONE; } else s->wrote++;
         s->next = (s->next + 1) % ABUF; d += k; n -= k;
     }
-    if (s->h && s->paused && waiting(s) >= s->per_ms * AA_CUSHION) { s->paused = 0; waveOutRestart(s->h); }
+    if (s->h && s->paused && (ch != AAP_SPEECH || may_speak) && waiting(s) >= s->per_ms * AA_CUSHION) { s->paused = 0; waveOutRestart(s->h); }
 #endif
 }
 /* ---------------------------------------------------------------- the unit's sound source, see source.h */
-#ifndef AA_SOURCE
-#define AA_SOURCE 5                             /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth. -1: leave it alone */
-#endif
-static int src_old = -1, src_set;
-static int src_ready; static u32 src_at;
-/* With the source alone nothing is heard: the unit keeps media silent after a player has paused, and its menu lifts that when it starts one. So do we, once the change of source is
+static int src_old = -1, src_set; static u32 src_at, src_look, voice_at;
+/* Like the unit's own navigation: the radio stays on until the phone plays music, and only makes room while the phone speaks. Whoever chooses the radio while the phone plays gets
+ * the radio, and the phone pauses.
+ * With the source alone nothing is heard: the unit keeps media silent after a player has paused, and its menu lifts that when it starts one. So do we, once the change of source is
  * over, and again whenever the phone starts to play */
-static void media_on(void) { if (src_ready && source_now() == AA_SOURCE) { static int told; int r = unit_tell(UNIT_MEDIA_MUTE, 0); if (told++ < 3) sayn(TR("audio multimediale riattivato", "media sound switched on again"), r); } }
-static void source_on(void) {
+static void media_on(void) { static int told; int r = unit_tell(UNIT_MEDIA_MUTE, 0); if (told++ < 3) sayn(TR("audio multimediale riattivato", "media sound switched on again"), r); }
+static void voice_off(void) { if (voice) { voice = 0; unit_tell(UNIT_VOICE, 0); } }
+static void music_on(void) {
+    int n = source_now(); if (AA_SOURCE < 0 || n < 0) return;
+    src_was = n; may_speak = 1;
+    if (n == AA_SOURCE) { media_on(); return; }
+    if (n > 5) return;                                                          /* a call or the like: it could not be put back */
+    voice_off(); sayn(TR("sorgente audio di prima", "sound source before"), n);
+    if (unit_tell(UNIT_SOURCE, AA_SOURCE)) { src_old = n; src_set = 1; src_at = now(); src_was = AA_SOURCE; say(TR("sorgente audio: chiesto il Bluetooth", "sound source: asked for Bluetooth")); }
+    else say(TR("sorgente audio: non cambiata (finestra o versione di MicomManager diversa)", "sound source: not changed (other window or version of MicomManager)"));
+}
+static void sources(void) {
+    static int asked; static u32 told; int k = aa && !over ? aap_music_asked(aa) : asked, st = snd_started, n;
     if (AA_SOURCE < 0) return;
-    src_old = source_now(); sayn(TR("sorgente audio di prima", "sound source before"), src_old); src_ready = 1; if (src_old < 0) return;
-    if (src_old == AA_SOURCE) { media_on(); return; }
-    src_set = unit_tell(UNIT_SOURCE, AA_SOURCE); src_at = now(); say(src_set ? TR("sorgente audio: chiesto il Bluetooth", "sound source: asked for Bluetooth") : TR("sorgente audio: non cambiata (finestra o versione di MicomManager diversa)", "sound source: not changed (other window or version of MicomManager)"));
+    snd_started = 0;
+    if (k != asked || (st & 1)) { asked = k; if (!src_at) music_on(); }
+    if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); }
+    if (!src_at && now() - src_look > 300) {
+        src_look = now(); n = source_now();
+        if (src_was == AA_SOURCE && n >= 0 && n != AA_SOURCE) { sayn(TR("scelta un'altra sorgente", "another source was chosen"), n); src_set = 0; if (n <= 5 && aa && !over) aap_music_lost(aa); }
+        src_was = n;
+    }
+    if (talk) {
+        talk = 0;
+        if (src_was == AA_SOURCE || src_was < 0 || src_was > 5) may_speak = 1;
+        else if (!voice) { media_on(); if (unit_tell(UNIT_VOICE, 1)) { voice = 1; voice_at = now(); if (told++ < 20) sayn(TR("voce sopra la sorgente", "voice over the source"), src_was); } else may_speak = 1; }
+    }
+    if (voice) {
+        u32 t = now() - voice_at;
+        if (t > 600) may_speak = 1;                                             /* the unit fades the radio out first */
+        if (t > 1500 && ((now() - snd[TALK].ms > 700 && !(snd[TALK].h && waiting(snd + TALK))) || t > 120000)) voice_off();
+    }
 }
 static void source_back(void) {                                                 /* only if it is still the one we chose: the driver may have picked another */
-    int n = source_now(); if (!src_set) return; src_set = 0; sayn(TR("sorgente audio alla fine", "sound source at the end"), n);
+    int n; voice_off(); n = source_now(); if (!src_set) return; src_set = 0; sayn(TR("sorgente audio alla fine", "sound source at the end"), n);
     if (n == AA_SOURCE && src_old <= 5 && unit_tell(UNIT_SOURCE, src_old)) sayn(TR("sorgente audio rimessa", "sound source put back"), src_old);
 }
-static void sound_off(void) { int i, k; for (i = 0; i < 3; i++) if (snd[i].h) { waveOutReset(snd[i].h); for (k = 0; k < ABUF; k++) waveOutUnprepareHeader(snd[i].h, snd[i].hdr + k, sizeof(WAVEHDR)); waveOutClose(snd[i].h); snd[i].h = NULL; } }
+static void sound_off(void) { int i, k; may_speak = 1; for (i = 0; i < 3; i++) if (snd[i].h) { waveOutReset(snd[i].h); for (k = 0; k < ABUF; k++) waveOutUnprepareHeader(snd[i].h, snd[i].hdr + k, sizeof(WAVEHDR)); waveOutClose(snd[i].h); snd[i].h = NULL; } }
 
 /* ---------------------------------------------------------------- the conversation with the phone */
 static void on_lock(void *u, int on) { if (on) EnterCriticalSection(&cs_send); else LeaveCriticalSection(&cs_send); }
@@ -495,7 +525,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 18 (", "Android Auto for MediaNav, version 18 (") __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 19 (", "Android Auto for MediaNav, version 19 (") __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -519,7 +549,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
             else if (!v && cam) { ShowWindow(wnd, 8); cam = 0; InvalidateRect(wnd, NULL, FALSE); say(TR("retrocamera finita", "rear camera is over")); }          /* 8: show, without the focus */
         }
         if (phase != P_END) {
-            if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); } if (snd_started) { snd_started = 0; if (!src_at) media_on(); } sound_tick(); answer_owed(); every10(); }
+            if (phase == P_VIDEO) { sources(); sound_tick(); answer_owed(); every10(); }
             if (aa && !over && now() - ping > 1500) { ping = now(); aap_ping(aa); }
             if (corner && now() - corner > 3000) { corner = 0; quit = 1; }
             if (now() - t_begin > AA_MINUTES * 60000u && !home) quit = 1;

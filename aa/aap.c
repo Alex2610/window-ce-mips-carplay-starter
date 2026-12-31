@@ -12,7 +12,7 @@ void aa_free(void *p);
 #define MOST (4u << 20)                                 /* no message is longer */
 typedef struct { u8 *d; u32 n, cap; int open; u32 session; } Chan;
 struct Aap {
-    AapConfig c; AaTls *tls; int state, up, broken; u32 frames; Chan ch[AAP_CHANNELS]; u32 pictures;
+    AapConfig c; AaTls *tls; int state, up, broken, asked; u32 frames; Chan ch[AAP_CHANNELS]; u32 pictures;
     u32 have; u8 in[8 + 65536]; u8 msg[20480]; u8 frame[8 + 20480];
 };
 
@@ -118,7 +118,7 @@ static int control(Aap *a, int id, const u8 *d, u32 n) {
     case 13: return puti(a, 0, 14, 2);                                         /* navigation belongs to the phone */
     case 15: sayv(a, TR("il telefono chiude, motivo", "the phone closes, reason"), (int)field(d, n, 1, 0)); put(a, 0, 16, b, 0); a->state = AAP_ENDED; return -1;
     case 16: say(a, TR("chiusura confermata", "closing confirmed")); a->state = AAP_ENDED; return -1;
-    case 18: { static const u8 to[5] = {0, 1, 2, 7, 3}; r = (int)field(d, n, 1, 0); sayv(a, TR("audio chiesto dal telefono, tipo", "sound asked for by the phone, type"), r); wi(&w, 1, r > 0 && r < 5 ? to[r] : 0); wi(&w, 2, 0); return put(a, 0, 19, b, w.p - b); }
+    case 18: { static const u8 to[5] = {0, 1, 2, 7, 3}; r = (int)field(d, n, 1, 0); if (r == 1) a->asked++; sayv(a, TR("audio chiesto dal telefono, tipo", "sound asked for by the phone, type"), r); wi(&w, 1, r > 0 && r < 5 ? to[r] : 0); wi(&w, 2, 0); return put(a, 0, 19, b, w.p - b); }
     case 255: return fail(a, TR("messaggio non capito dal telefono", "message that the phone did not understand"), n);
     }
     return 0;
@@ -209,4 +209,6 @@ void aap_touch(Aap *a, int x, int y, int action) {
 }
 void aap_shown(Aap *a) { u8 b[16]; W w = {b, b + 16}; if (a->state != AAP_RUNNING) return; wi(&w, 1, a->ch[AAP_VIDEO].session); wi(&w, 2, 1); put(a, AAP_VIDEO, 0x8004, b, w.p - b); }
 void aap_ping(Aap *a) { if (a->state == AAP_RUNNING) puti(a, 0, 11, (u64)a->c.ms(a->c.user) * 1000); }
+int aap_music_asked(const Aap *a) { return a->asked; }
+void aap_music_lost(Aap *a) { u8 b[16]; W w = {b, b + 16}; if (a->state != AAP_RUNNING) return; wi(&w, 1, 3); wi(&w, 2, 1); put(a, 0, 19, b, w.p - b); }
 void aap_bye(Aap *a) { if (a->state == AAP_RUNNING) puti(a, 0, 15, 1); }

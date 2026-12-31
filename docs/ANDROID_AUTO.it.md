@@ -8,7 +8,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 18)
+## Stato (31 dicembre 2026, versione 19)
 
 | Parte | Stato |
 |---|---|
@@ -20,6 +20,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore. In auto i tocchi sono stati inviati e seguiti da immagini nuove |
 | Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
+| Indicazioni vocali | Si sentono in auto quando la sorgente è il telefono. Dalla versione 19 la radio resta accesa finché il telefono non riproduce musica. Quando il telefono parla, l'autoradio viene avvisata come fa il suo navigatore: la radio tace e poi torna. Se qualcuno sceglie un'altra sorgente mentre il telefono suona, al telefono viene detto di mettersi in pausa. Per ora provato solo nell'emulatore |
 | Installazione nell'unità | Fatta in auto: tutti i file scritti, dieci programmi di fabbrica confrontati e invariati |
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
@@ -45,7 +46,7 @@ Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il
 ## Che cosa manca
 
 1. Una sessione di 30 minuti o più senza cadute, con un rapporto.
-2. Le indicazioni vocali.
+2. Le indicazioni sopra la radio (versione 19), da confermare in auto.
 3. Microfono per l'assistente.
 4. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
 5. Lo stato di guida reale dell'auto.
