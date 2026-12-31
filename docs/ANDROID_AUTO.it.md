@@ -8,7 +8,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 22)
+## Stato (31 dicembre 2026, versione 23)
 
 | Parte | Stato |
 |---|---|
@@ -20,7 +20,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore. In auto i tocchi sono stati inviati e seguiti da immagini nuove |
 | Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
-| Il telefono si stacca all'inizio | Visto in auto avviando dal pulsante, con i programmi dell'autoradio attivi: mezzo secondo dopo l'inizio il telefono si stacca e torna da solo in modalità accessorio. Dalla versione 22 il programma ricomincia, fino a quattro volte. Per ora provato solo nell'emulatore |
+| Il telefono si stacca | Visto in auto avviando dal pulsante, con i programmi dell'autoradio attivi: il telefono si stacca dopo mezzo secondo, oppure dopo qualche secondo di immagini e musica. Il motivo non è ancora noto. Se torna da solo il programma riprende: all'inizio dalla versione 22, a sessione avviata dalla versione 23. Per ora provato solo nell'emulatore |
 | Indicazioni vocali | Si sentono in auto quando la sorgente è il telefono. Dalla versione 19 la radio resta accesa finché il telefono non riproduce musica. Quando il telefono parla, l'autoradio viene avvisata come fa il suo navigatore: la radio tace e poi torna. Se qualcuno sceglie un'altra sorgente mentre il telefono suona, al telefono viene detto di mettersi in pausa. Funziona in auto |
 | Tasti al volante | Dalla versione 20 è il menu di fabbrica a passare al Bluetooth: il programma gli manda il messaggio del tasto sorgente e nient'altro. Così il menu conosce la sorgente: il tasto sorgente torna alla radio e avanti/indietro arrivano al telefono via Bluetooth. Il telefono deve essere collegato anche in Bluetooth. Altrimenti il programma cambia sorgente come prima e i tasti non vanno. Funziona in auto |
 | Installazione nell'unità | Fatta in auto: tutti i file scritti, dieci programmi di fabbrica confrontati e invariati |

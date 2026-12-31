@@ -124,6 +124,17 @@ static void diag(const char *when, u32 what) {
     say(t); rpt_s("hook "); rpt_x(g.hook); rpt_nl();
 }
 /* asks the phone to come back as an Android Auto accessory */
+/* what else runs on the unit, and what its menu is doing. For the case that something takes the phone away from us */
+static void neighbours(void) {
+    HMODULE m = LoadLibraryW(L"toolhelp.dll"); static PROCESSENTRY32 p; HANDLE h; int n = 0;
+    HANDLE (*snap)(DWORD, DWORD) = m ? GetProcAddressW(m, L"CreateToolhelp32Snapshot") : NULL; BOOL (*first)(HANDLE, PROCESSENTRY32 *) = m ? GetProcAddressW(m, L"Process32First") : NULL;
+    BOOL (*next)(HANDLE, PROCESSENTRY32 *) = m ? GetProcAddressW(m, L"Process32Next") : NULL; BOOL (*end)(HANDLE) = m ? GetProcAddressW(m, L"CloseToolhelp32Snapshot") : NULL;
+    if (!snap || !first || !next || !end || (h = snap(TH32CS_SNAPPROCESS, 0)) == INVALID_HANDLE_VALUE) { say(TR("elenco dei programmi non disponibile", "list of programs not available")); return; }
+    memset(&p, 0, sizeof p); p.dwSize = sizeof p; EnterCriticalSection(&cs_log); rpt_s(TR("programmi:", "programs:"));
+    if (first(h, &p)) do { rpt_s(" "); rpt_w(p.szExeFile); if (++n % 12 == 0) rpt_nl(); p.dwSize = sizeof p; } while (n < 60 && next(h, &p));
+    rpt_nl(); LeaveCriticalSection(&cs_log); end(h);
+}
+static u32 raw_source(void) { HKEY k; DWORD v = 0xffffffffu, t = 0, n = 4; if (RegOpenKeyExW((HKEY)0x80000002u, L"LGE\\SystemInfo", 0, 0, &k)) return 0xfffffffeu; RegQueryValueExW(k, L"CURRENT_AUD_SRC", NULL, &t, &v, &n); RegCloseKey(k); return v; }
 static int accessory(void) {
     static const char *const s[6] = {"Android", "Android Auto", "Android Auto", "1.0", "https://www.android.com/auto/", "MEDIANAV0001"};
     u8 v[2] = {0, 0}; u32 r = ctl(0xc0, 51, 0, NULL, 0, v, 2), n; int i;
@@ -305,7 +316,8 @@ static void music_direct(void) {
     else say(TR("sorgente audio: non cambiata (finestra o versione di MicomManager diversa)", "sound source: not changed (other window or version of MicomManager)"));
 }
 static void music_on(void) {
-    int n = source_now(); if (AA_SOURCE < 0 || n < 0) return;
+    int n = source_now(); if (n < 0 || n > 5) sayx(TR("sorgente che non conosco", "a source that I do not know"), raw_source());
+    if (AA_SOURCE < 0 || n < 0) return;
     src_was = n; may_speak = 1;
     if (n == AA_SOURCE) { media_on(); return; }
     if (n > 5) return;                                                          /* a call or the like: it could not be put back */
@@ -458,6 +470,8 @@ static DWORD watcher(void *arg) {
     }
     return 0;
 }
+static volatile u32 gone_at;                                  /* the phone left in the middle: the driver's count of changes then. */
+static int again;                                                             /* this program was started by the one before, which lost the phone */
 static int session(void) {
     static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached, back = 0; HANDLE tr, tw, to, tm = NULL; DWORD tid; static int times; u32 change = state(&s) ? s.change : 0;
     c.send = on_send; c.lock = on_lock; c.ms = on_ms; c.log = on_log; c.video = on_video; c.audio = on_audio; c.mic = on_mic; c.damage = on_damage;
@@ -499,6 +513,7 @@ static int session(void) {
         diag(TR("H porta ", "H port "), 1); dump(at);
     }
 #endif
+    if (!quit && !bye_at && state(&s) && s.change != change) { diag(TR("P porta ", "P port "), 1); sayx(TR("sorgente nel registro", "source in the registry"), raw_source()); sayn(TR("chiamata", "call"), unit_talks()); if (pics) gone_at = change + 1; }                  /* the coming back counts once more */
     /* The phone may go away in the first second and come back as an accessory by itself, once its Android Auto has started (seen in the car, with the unit's own programs running).
      * Nothing was shown yet, so everything can begin again */
     if (!pics && !quit && !bye_at && ++times <= 4) { Sleep(300); back = state(&s) && (s.kind != AAD_ACCESSORY || s.change != change); }
@@ -526,7 +541,7 @@ static DWORD work(void *arg) {
         if (GetFileAttributesW(a) == 0xffffffffu) sayn(TR("chiavetta smontata, ms", "stick unmounted, ms"), now() - t); else say(TR("ATTENZIONE: dopo 60 s la chiavetta risulta ancora montata", "WARNING: after 60 s the stick still seems to be mounted"));
     }
     tell(home ? TR(L"Android Auto: collega il telefono (sbloccato)", L"Android Auto: connect the phone (unlocked)") : TR(L"Ora collega il telefono (sbloccato)", L"Now connect the phone (unlocked)"));
-    if (home && state(&s) && s.kind == AAD_ACCESSORY) {                                         /* still there from the last time: its pipes were given back, only a new connection opens them again */
+    if (home && !again && state(&s) && s.kind == AAD_ACCESSORY) {                                         /* still there from the last time: its pipes were given back, only a new connection opens them again */
         u32 was = s.change; say(TR("telefono rimasto dalla volta prima", "phone left from the last time")); tell(TR(L"Scollega il telefono e ricollegalo", L"Unplug the phone and connect it again"));
         while (!quit && state(&s) && s.change == was) Sleep(100);
         since = now();
@@ -595,6 +610,15 @@ static void every10(void) {
     t0 = t; p = pics; s = shown; b = vbytes; d = t_dec; sh = t_show; a = ring_n; w10 = 0;
 }
 
+/* the report goes next to the program. Taken up again: behind the one before */
+static void keep_report(void) {
+    WCHAR b[MAX_PATH]; u32 n = 0, m = 0; DWORD w; u8 *old, *d; HANDLE f; join(b, from, L"aa_report.txt");
+    if (!again) { copy(L"\\Temp\\aa_report.txt", b); return; }
+    old = load(b, &n); d = load(L"\\Temp\\aa_report.txt", &m); if (!d) return;
+    f = CreateFileW(b, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); if (f == INVALID_HANDLE_VALUE) return;
+    if (old && n < 200000) { WriteFile(f, old, n, &w, NULL); WriteFile(f, "\r\n====\r\n", 8, &w, NULL); }
+    WriteFile(f, d, m, &w, NULL); CloseHandle(f);
+}
 int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     WCHAR me[MAX_PATH]; WNDCLASSW wc; BITMAPINFO565 bi; HANDLE bmp, th, td; LARGE q; MSG m; void *mem; int i, last = -1, gone = 0, saved = 0, away = 0; u32 ping = 0, ended = 0, look = 0, det = 0; DWORD tid;
     me[0] = 0; GetModuleFileNameW(NULL, me, MAX_PATH);
@@ -611,10 +635,12 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
         if (!CreateProcessW(me, from, NULL, NULL, FALSE, 0, NULL, NULL, NULL, &pi)) MessageBoxW(NULL, TR(L"Il programma in \\Temp non parte", L"The program in \\Temp does not start"), L"Android Auto", MB_OK | MB_TOPMOST);
         TerminateProcess(CE_CURPROC, 0);
     }
+    if (cmd && cmd[0] >= '2' && cmd[0] <= '6') { again = cmd[0] - '0'; cmd++; }
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 22 (", "Android Auto for MediaNav, version 22 (") __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 23 (", "Android Auto for MediaNav, version 23 (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
+    sayx(TR("sorgente nel registro", "source in the registry"), raw_source()); neighbours();
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -645,7 +671,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
             if (home && phase != P_VIDEO && now() - t_begin > 600000) quit = cancelled = 1;         /* nobody came for ten minutes */
             if (quit && !bye_at) { bye_at = now() | 1; say(TR("chiusura richiesta", "closing asked for")); if (aa && !over) aap_bye(aa); }
             if (over || (bye_at && now() - bye_at > 2500)) {                       /* the end: pipes back while the phone is still there */
-                u32 r = 0; stop_draw = 1; SetEvent(ev_pic); if (td) WaitForSingleObject(td, 3000); phase = P_END; if (usb != INVALID_HANDLE_VALUE) { io(AAD_RELEASE, NULL, 0, &r, 4, NULL); sayn(TR("pipe rilasciate, trasferimenti rimasti", "pipes released, transfers left"), r); }
+                u32 r = 0; stop_draw = 1; SetEvent(ev_pic); if (td) WaitForSingleObject(td, 3000); phase = P_END; if (gone_at) say(TR("il telefono si e' staccato durante la sessione", "the phone went away during the session")); else if (usb != INVALID_HANDLE_VALUE) { io(AAD_RELEASE, NULL, 0, &r, 4, NULL); sayn(TR("pipe rilasciate, trasferimenti rimasti", "pipes released, transfers left"), r); }
                 quit = 1; if (th) WaitForSingleObject(th, 5000);
                 if (mic_on) unit_tell(UNIT_ASSISTANT, 0);                       /* the thread did not get to it */
                 sound_off(); source_back();
@@ -654,15 +680,29 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
                 if (usb != INVALID_HANDLE_VALUE) {
                     static u32 g[1 + 24 * 5]; if (io(AAD_LOG, NULL, 0, g, sizeof g, NULL)) { u32 k, z = g[0] < 24 ? g[0] : 24; EnterCriticalSection(&cs_log); for (k = 0; k < z; k++) { AadProbe *p = (AadProbe *)(g + 1) + k; rpt_s("probe "); rpt_x(p->ids); rpt_s(" if "); rpt_u(p->ifnum); rpt_s(TR(" classe ", " class ")); rpt_x(p->cls); rpt_s(" ep "); rpt_u(p->eps); rpt_s(TR(" punti ", " score ")); rpt_u(p->score); rpt_nl(); } LeaveCriticalSection(&cs_log); }
                 }
-                ended = now(); { AadState z; if (usb != INVALID_HANDLE_VALUE && state(&z) && z.kind) { away = 1; det = z.detaches; say(TR("ora scollega il telefono", "now unplug the phone")); tell(home ? TR(L"Fine. Scollega il telefono", L"Finished. Unplug the phone") : TR(L"SCOLLEGA il telefono e aspetta 40 secondi", L"UNPLUG the phone and wait 40 seconds")); } else away = 4; }
+                ended = now(); if (home && gone_at) { away = 3; tell(TR(L"Il telefono si ricollega, aspetta...", L"The phone connects again, please wait...")); }
+                else { AadState z; if (usb != INVALID_HANDLE_VALUE && state(&z) && z.kind) { away = 1; det = z.detaches; say(TR("ora scollega il telefono", "now unplug the phone")); tell(home ? TR(L"Fine. Scollega il telefono", L"Finished. Unplug the phone") : TR(L"SCOLLEGA il telefono e aspetta 40 secondi", L"UNPLUG the phone and wait 40 seconds")); } else away = 4; }
             }
         } else if (away && away < 5) {                                              /* does the unplugging arrive? */
             AadState z; if (now() - look < 250) goto wait;
-            look = now(); if (away < 4 && state(&z) && z.detaches != det) { say(TR("distacco ricevuto", "disconnection received")); diag(TR("E porta ", "E port "), 1); away = 4; }
+            look = now();
+            if (home && gone_at) {                                              /* does it come back by itself? Then a fresh start of this program takes it up again. The driver gives back the pipes of a phone that left, nothing to release */
+                if (state(&z) && z.kind && z.change != gone_at && now() - ended > 700) {
+                    PROCESS_INFORMATION pi; WCHAR a[MAX_PATH], b[MAX_PATH]; int n = now() - t_begin > 90000 ? 2 : again ? again + 1 : 2, q;
+                    if (n <= 6) {
+                        say(TR("il telefono e' tornato: ricomincio", "the phone is back: starting again")); rpt_close(); keep_report();
+                        a[0] = (WCHAR)('0' + n); for (q = 0; from[q]; q++) a[q + 1] = from[q];
+                        a[q + 1] = 0; join(b, L"\\Temp\\", EXE); DestroyWindow(wnd); CreateProcessW(b, a, NULL, NULL, FALSE, 0, NULL, NULL, NULL, &pi); TerminateProcess(CE_CURPROC, 0);
+                    }
+                }
+                if (now() - ended < 10000) goto wait;
+                away = 4;
+            }
+            if (away < 4 && state(&z) && z.detaches != det) { say(TR("distacco ricevuto", "disconnection received")); diag(TR("E porta ", "E port "), 1); away = 4; }
             if (home && away < 4 && now() - ended > 3000) away = 4;                       /* it may stay plugged in, to charge */
             if (away == 1 && now() - ended > 25000) { away = 2; say(TR("distacco non ricevuto dopo 25 s", "no disconnection after 25 s")); diag(TR("F porta ", "F port "), 1); diag(TR("sveglia ", "wake-up "), 2); }
             if (away == 2 && now() - ended > 33000) { away = 4; diag(TR("G porta ", "G port "), 1); }
-            if (away == 4) { away = 5; say(TR("fine", "end")); rpt_close(); if (home) { WCHAR b[MAX_PATH]; join(b, from, L"aa_report.txt"); copy(L"\\Temp\\aa_report.txt", b); if (written || cancelled) leave = 1; else { saved = 1; tell(TR(L"Non riuscito. Premi ESCI e riprova", L"Did not work. Press EXIT and try again")); } } else tell(TR(L"FINE. Fotografa ORA, poi spegni e riaccendi l'auto", L"END. Take a photo NOW, then switch the unit off and on")); }
+            if (away == 4) { away = 5; say(TR("fine", "end")); rpt_close(); if (home) { keep_report(); if (written || cancelled) leave = 1; else { saved = 1; tell(TR(L"Non riuscito. Premi ESCI e riprova", L"Did not work. Press EXIT and try again")); } } else tell(TR(L"FINE. Fotografa ORA, poi spegni e riaccendi l'auto", L"END. Take a photo NOW, then switch the unit off and on")); }
         } else if (!saved && from[0] && now() - look > 1000) {                     /* the stick must have been away first: an old, dead entry must not count */
             WCHAR a[MAX_PATH], b[MAX_PATH]; look = now(); join(a, from, EXE);
             if (GetFileAttributesW(a) == 0xffffffffu) gone = 1;

@@ -8,7 +8,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 22)
+## Status (31 December 2026, version 23)
 
 | Part | State |
 |---|---|
@@ -20,7 +20,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator. In the car touches were sent and followed by new pictures |
 | Sound over USB | Heard in the car with version 15, with interruptions. The program chooses the Bluetooth source, lifts the unit's media mute, plays on the first sound device and puts the old source back at the end. Only if MicomManager reports version 9.1.3.0210. Version 16 collects 250 ms of sound before it plays. Announced as spoken directions, sound is heard too (`samples/aa_sound`), and the radio is silent meanwhile |
-| The phone leaves at the start | Seen in the car when started from the button while the unit's own programs run: half a second into the conversation the phone disconnects and comes back in accessory mode by itself. Since version 22 the program begins again, up to four times. Emulator only so far |
+| The phone leaves | Seen in the car when started from the button while the unit's own programs run: the phone disconnects after half a second, or after a few seconds of picture and music. Why is not known yet. If it comes back by itself the program takes it up again: at the start since version 22, during a session since version 23. Emulator only so far |
 | Spoken directions | Heard in the car while the phone is the source. Since version 19 the radio stays on until the phone plays music. When the phone speaks, the unit is told so as its own navigation does it: the radio is silent meanwhile and comes back. If somebody chooses another source while the phone plays, the phone is told to pause. Works in the car |
 | Keys on the steering wheel | Since version 20 the factory menu itself changes to Bluetooth: the program sends it the message of the source key, nothing else. The menu then knows the source, so the source key goes back to the radio and next/previous go to the phone over Bluetooth. The phone has to be connected over Bluetooth too. Without it the program changes the source as before and the keys do not work. Works in the car |
 | Installing in the unit | Done in the car: all files written, ten factory programs compared and unchanged |
