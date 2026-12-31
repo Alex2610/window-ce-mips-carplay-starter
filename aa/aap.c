@@ -117,7 +117,7 @@ static int control(Aap *a, int id, const u8 *d, u32 n) {
     case 13: return puti(a, 0, 14, 2);                                         /* navigation belongs to the phone */
     case 15: sayv(a, "il telefono chiude, motivo", (int)field(d, n, 1, 0)); put(a, 0, 16, b, 0); a->state = AAP_ENDED; return -1;
     case 16: say(a, "chiusura confermata"); a->state = AAP_ENDED; return -1;
-    case 18: { static const u8 to[5] = {0, 1, 2, 7, 3}; r = (int)field(d, n, 1, 0); wi(&w, 1, r > 0 && r < 5 ? to[r] : 0); wi(&w, 2, 0); return put(a, 0, 19, b, w.p - b); }
+    case 18: { static const u8 to[5] = {0, 1, 2, 7, 3}; r = (int)field(d, n, 1, 0); sayv(a, "audio chiesto dal telefono, tipo", r); wi(&w, 1, r > 0 && r < 5 ? to[r] : 0); wi(&w, 2, 0); return put(a, 0, 19, b, w.p - b); }
     case 255: return fail(a, "messaggio non capito dal telefono", n);
     }
     return 0;
