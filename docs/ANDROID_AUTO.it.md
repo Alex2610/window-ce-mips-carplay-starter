@@ -8,7 +8,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 20)
+## Stato (31 dicembre 2026, versione 21)
 
 | Parte | Stato |
 |---|---|
@@ -26,7 +26,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
-| Microfono | Non scritto. Il canale si apre e resta muto. Windows CE può sentire il microfono: durante una chiamata è l'ingresso audio 1, a 8000 o 44100 Hz, in qualità telefonica, e la chiamata continua senza disturbi (`samples/aa_mic`, sentito in auto). Senza chiamata l'ingresso 1 dà solo zeri, quindi va acceso. Il menu di fabbrica lo fa con un messaggio quando avvia l'assistente di un iPhone; `samples/aa_mic` versione 4 prova la stessa cosa, non ancora in auto. L'ingresso 2 è l'audio della chiamata: chi lo tiene aperto prima di una chiamata le toglie il microfono, quindi non va mai aperto |
+| Microfono | Scritto nella versione 21, per ora provato solo nell'emulatore. Quando il telefono vuole ascoltare, all'autoradio si chiede la modalità assistente con l'unico messaggio che il menu di fabbrica manda per Siri. Così il microfono si accende senza chiamata (`samples/aa_mic` versione 4, sentito in auto: 16000 Hz, qualità telefonica). Viene letto dall'ingresso audio 1 e mandato al telefono, poi la modalità viene chiusa. Durante una chiamata non si tocca niente. L'ingresso 2 è l'audio della chiamata e non viene mai aperto: chi lo tiene prima di una chiamata le toglie il microfono |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
@@ -47,7 +47,7 @@ Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il
 ## Che cosa manca
 
 1. Una sessione di 30 minuti o più senza cadute, con un rapporto.
-2. Microfono per l'assistente.
+2. Il microfono per l'assistente (versione 21), da confermare in auto.
 3. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
 4. Lo stato di guida reale dell'auto.
 

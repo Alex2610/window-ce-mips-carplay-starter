@@ -8,7 +8,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 20)
+## Status (31 December 2026, version 21)
 
 | Part | State |
 |---|---|
@@ -26,7 +26,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Floating button at power on, without a stick | Works in the car |
 | Rear camera | Works in the car: the button and Android Auto make room for it |
 | A second session without switching the unit off | Works in the car |
-| Microphone | Not written. The channel opens and stays silent. Windows CE can hear the microphone: during a call it is sound input 1, at 8000 or 44100 Hz, in telephone quality, and the call goes on undisturbed (`samples/aa_mic`, heard in the car). Without a call input 1 delivers only zeros, so it has to be switched on. The factory menu does that with one message when it starts the assistant of an iPhone; `samples/aa_mic` version 4 tries the same, not yet run in the car. Input 2 is the sound of the call: whoever holds it before a call takes the microphone away from the call, so it must never be opened |
+| Microphone | Written in version 21, emulator only so far. When the phone wants to listen, the unit is asked for its assistant mode with the one message that the factory menu sends for Siri. That switches the microphone on without a call (`samples/aa_mic` version 4, heard in the car: 16000 Hz, telephone quality). It is read from sound input 1 and sent to the phone; afterwards the mode is ended. During a call nothing is touched. Input 2 is the sound of the call and is never opened: whoever holds it before a call takes the microphone away from the call |
 
 ## In the unit's memory, with a floating button
 
@@ -47,7 +47,7 @@ While the rear camera is on the screen (window `RVC WND`), Android Auto and the 
 ## Still to do
 
 1. A session of 30 minutes or more without a loss, with a report.
-2. Microphone for the assistant.
+2. The microphone for the assistant (version 21), to be confirmed in the car.
 3. Live next to the factory software: volume, calls, switching off.
 4. The real driving state of the car.
 
