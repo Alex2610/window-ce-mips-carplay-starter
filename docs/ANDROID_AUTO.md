@@ -20,13 +20,13 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator. In the car touches were sent and followed by new pictures |
 | Sound over USB | Heard in the car with version 15, with interruptions. The program chooses the Bluetooth source, lifts the unit's media mute, plays on the first sound device and puts the old source back at the end. Only if MicomManager reports version 9.1.3.0210. Version 16 collects 250 ms of sound before it plays. Announced as spoken directions, sound is heard too (`samples/aa_sound`), and the radio is silent meanwhile |
-| Spoken directions | Heard in the car while the phone is the source. Since version 19 the radio stays on until the phone plays music. When the phone speaks, the unit is told so as its own navigation does it: the radio is silent meanwhile and comes back. If somebody chooses another source while the phone plays, the phone is told to pause. Emulator only so far |
+| Spoken directions | Heard in the car while the phone is the source. Since version 19 the radio stays on until the phone plays music. When the phone speaks, the unit is told so as its own navigation does it: the radio is silent meanwhile and comes back. If somebody chooses another source while the phone plays, the phone is told to pause. Works in the car |
 | Keys on the steering wheel | Since version 20 the factory menu itself changes to Bluetooth: the program sends it the message of the source key, nothing else. The menu then knows the source, so the source key goes back to the radio and next/previous go to the phone over Bluetooth. The phone has to be connected over Bluetooth too. Without it the program changes the source as before and the keys do not work. Works in the car |
 | Installing in the unit | Done in the car: all files written, ten factory programs compared and unchanged |
 | Floating button at power on, without a stick | Works in the car |
 | Rear camera | Works in the car: the button and Android Auto make room for it |
 | A second session without switching the unit off | Works in the car |
-| Microphone | Not written. The channel opens and stays silent. `samples/aa_mic` tests whether Windows CE can hear the microphone at all |
+| Microphone | Not written. The channel opens and stays silent. Windows CE has two sound inputs; both open, and in the car both delivered only zeros while nothing used the microphone. `samples/aa_mic` listens to them during a call |
 
 ## In the unit's memory, with a floating button
 
@@ -47,10 +47,9 @@ While the rear camera is on the screen (window `RVC WND`), Android Auto and the 
 ## Still to do
 
 1. A session of 30 minutes or more without a loss, with a report.
-2. Directions over the radio (version 19), to be confirmed in the car.
-3. Microphone for the assistant.
-4. Live next to the factory software: volume, calls, switching off.
-5. The real driving state of the car.
+2. Microphone for the assistant.
+3. Live next to the factory software: volume, calls, switching off.
+4. The real driving state of the car.
 
 ## The certificate
 

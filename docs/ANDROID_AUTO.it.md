@@ -20,13 +20,13 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore. In auto i tocchi sono stati inviati e seguiti da immagini nuove |
 | Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
-| Indicazioni vocali | Si sentono in auto quando la sorgente è il telefono. Dalla versione 19 la radio resta accesa finché il telefono non riproduce musica. Quando il telefono parla, l'autoradio viene avvisata come fa il suo navigatore: la radio tace e poi torna. Se qualcuno sceglie un'altra sorgente mentre il telefono suona, al telefono viene detto di mettersi in pausa. Per ora provato solo nell'emulatore |
+| Indicazioni vocali | Si sentono in auto quando la sorgente è il telefono. Dalla versione 19 la radio resta accesa finché il telefono non riproduce musica. Quando il telefono parla, l'autoradio viene avvisata come fa il suo navigatore: la radio tace e poi torna. Se qualcuno sceglie un'altra sorgente mentre il telefono suona, al telefono viene detto di mettersi in pausa. Funziona in auto |
 | Tasti al volante | Dalla versione 20 è il menu di fabbrica a passare al Bluetooth: il programma gli manda il messaggio del tasto sorgente e nient'altro. Così il menu conosce la sorgente: il tasto sorgente torna alla radio e avanti/indietro arrivano al telefono via Bluetooth. Il telefono deve essere collegato anche in Bluetooth. Altrimenti il programma cambia sorgente come prima e i tasti non vanno. Funziona in auto |
 | Installazione nell'unità | Fatta in auto: tutti i file scritti, dieci programmi di fabbrica confrontati e invariati |
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
-| Microfono | Non scritto. Il canale si apre e resta muto. `samples/aa_mic` prova se Windows CE può sentire il microfono |
+| Microfono | Non scritto. Il canale si apre e resta muto. Windows CE ha due ingressi audio: si aprono entrambi, ma in auto hanno dato solo zeri mentre nessuno usava il microfono. `samples/aa_mic` li ascolta durante una chiamata |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
@@ -47,10 +47,9 @@ Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il
 ## Che cosa manca
 
 1. Una sessione di 30 minuti o più senza cadute, con un rapporto.
-2. Le indicazioni sopra la radio (versione 19), da confermare in auto.
-3. Microfono per l'assistente.
-4. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
-5. Lo stato di guida reale dell'auto.
+2. Microfono per l'assistente.
+3. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
+4. Lo stato di guida reale dell'auto.
 
 ## Il certificato
 
