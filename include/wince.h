@@ -118,6 +118,7 @@ typedef HANDLE HKEY;
 #define KEY_READ 0x20019
 i32 RegOpenKeyExW(HKEY, LPCWSTR sub, DWORD opt, DWORD sam, HKEY *out);
 i32 RegCloseKey(HKEY);
+i32 RegQueryValueExW(HKEY, LPCWSTR name, DWORD *zero, DWORD *type, void *data, DWORD *len);
 i32 RegEnumKeyExW(HKEY, DWORD idx, LPWSTR name, LPDWORD cchName, LPDWORD rsv, LPWSTR cls, LPDWORD cchCls, void *ft);
 i32 RegEnumValueW(HKEY, DWORD idx, LPWSTR name, LPDWORD cchName, LPDWORD rsv, LPDWORD type, u8 *data, LPDWORD cbData);
 
@@ -184,6 +185,8 @@ typedef struct { HANDLE hdc; BOOL fErase; RECT rcPaint; BOOL fRestore, fIncUpdat
 u16 RegisterClassW(const WNDCLASSW *);
 HWND CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, i32 x, i32 y, i32 w, i32 h, HWND parent, HANDLE menu, HINSTANCE inst, void *param);
 i32 DefWindowProcW(HWND, u32, u32, i32);
+HWND FindWindowW(LPCWSTR cls, LPCWSTR title);
+BOOL PostMessageW(HWND, u32, u32, i32);
 BOOL DestroyWindow(HWND);
 BOOL ShowWindow(HWND, i32);
 BOOL UpdateWindow(HWND);

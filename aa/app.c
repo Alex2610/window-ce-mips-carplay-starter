@@ -226,6 +226,41 @@ static void on_audio(void *u, int ch, const u8 *d, u32 n) {
     }
 #endif
 }
+/* ---------------------------------------------------------------- the unit's sound source
+ * The speakers only play what the chosen source delivers. "Bluetooth" is sound from Windows CE (the unit's Blue.exe plays with waveOut on WAVE_MAPPER, like on_audio here), so
+ * with that source ours is heard too. The unit's programs tell each other such things with one window message: number of the command << 16 | who sends << 8 | size of the value,
+ * and the value. MicomManager.exe of software 9.1.3 (window MGRMCM) takes command 100 as "play source n" and notes n in the registry. The unit's programs use the same
+ * kind of message among themselves. Another version may understand something else by it, so the version that MicomManager notes in the registry has to be 9.1.3.0210 */
+#ifndef AA_SOURCE
+#define AA_SOURCE 5                             /* 0 radio, 1 AUX, 2 USB, 3 iPod, 4 DAB, 5 Bluetooth. -1: leave it alone */
+#endif
+static int src_old = -1, src_set;
+static int source_now(void) {
+    HKEY k; DWORD v = 0, t = 0, n = 4; int r = -1;
+    if (RegOpenKeyExW((HKEY)0x80000002u, L"LGE\\SystemInfo", 0, 0, &k)) return -1;
+    if (!RegQueryValueExW(k, L"CURRENT_AUD_SRC", NULL, &t, &v, &n) && t == 4 && n == 4 && v <= 8) r = (int)v;
+    RegCloseKey(k); return r;
+}
+static int source_ask(int n) {
+    static const WCHAR want[] = L"9.1.3.0210"; WCHAR v[16]; DWORD t = 0, l = sizeof v - 2; HKEY k; i32 e; int i;
+    HWND w = FindWindowW(L"MGRMCM", NULL);
+    if (!w || n < 0 || n > 5) return 0;
+    memset(v, 0, sizeof v);
+    if (RegOpenKeyExW((HKEY)0x80000002u, L"LGE\\SystemInfo", 0, 0, &k)) return 0;
+    e = RegQueryValueExW(k, L"VerMgrMcm", NULL, &t, v, &l); RegCloseKey(k);
+    for (i = 0; !e && t == 1 && i < 11; i++) if (v[i] != want[i]) e = 1;
+    if (e || t != 1) { say("sorgente audio: versione di MicomManager diversa, non tocco niente"); return 0; }
+    return PostMessageW(w, 0x8064, 100u << 16 | 21u << 8 | 4, n);                /* 21 = AppMain, the menu */
+}
+static void source_on(void) {
+    if (AA_SOURCE < 0) return;
+    src_old = source_now(); sayn("sorgente audio di prima", src_old); if (src_old < 0 || src_old == AA_SOURCE) return;
+    src_set = source_ask(AA_SOURCE); say(src_set ? "sorgente audio: chiesto il Bluetooth" : "sorgente audio: non cambiata");
+}
+static void source_back(void) {                                                 /* only if it is still the one we chose: the driver may have picked another */
+    int n = source_now(); if (!src_set) return; src_set = 0; sayn("sorgente audio alla fine", n);
+    if (n == AA_SOURCE && src_old <= 5 && source_ask(src_old)) sayn("sorgente audio rimessa", src_old);
+}
 static void sound_off(void) { int i, k; for (i = 0; i < 3; i++) if (snd[i].h) { waveOutReset(snd[i].h); for (k = 0; k < ABUF; k++) waveOutUnprepareHeader(snd[i].h, snd[i].hdr + k, sizeof(WAVEHDR)); waveOutClose(snd[i].h); snd[i].h = NULL; } }
 
 /* ---------------------------------------------------------------- the conversation with the phone */
@@ -412,7 +447,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 12 (" __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say("Android Auto per MediaNav, versione 13 (" __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say("memoria finita"); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
@@ -431,7 +466,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     while (!leave) {
         while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
         if (phase != P_END) {
-            if (phase == P_VIDEO) every10();
+            if (phase == P_VIDEO) { static int src_done; if (!src_done) { src_done = 1; source_on(); } every10(); }
             if (aa && !over && now() - ping > 1500) { ping = now(); aap_ping(aa); }
             if (corner && now() - corner > 3000) { corner = 0; quit = 1; }
             if (now() - t_begin > AA_MINUTES * 60000u) quit = 1;
@@ -439,7 +474,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
             if (over || (bye_at && now() - bye_at > 2500)) {                       /* the end: pipes back while the phone is still there */
                 u32 r = 0; stop_draw = 1; SetEvent(ev_pic); if (td) WaitForSingleObject(td, 3000); phase = P_END; if (usb != INVALID_HANDLE_VALUE) { io(AAD_RELEASE, NULL, 0, &r, 4, NULL); sayn("pipe rilasciate, trasferimenti rimasti", r); }
                 quit = 1; if (th) WaitForSingleObject(th, 5000);
-                sound_off();
+                sound_off(); source_back();
                 if (written) { sayn("immagini", pics); sayn("immagini mostrate", shown); sayn("errori del decoder", errs); sayn("immagini perse", lost); sayn("blocchi ricalcolati e giusti", aa_tls_second_ok); sayn("blocchi rovinati e RIPARATI", aa_tls_mended); sayn("scritture USB", written); sayn("scritture non multiple di 4", uneven); sayn("scritture sbloccate da noi", kk.saved[0]); sayn("letture sbloccate da noi", kk.saved[1]); sayn("scritture perse e riagganciate", kk.linked[0]); sayn("letture perse e riagganciate", kk.linked[1]); sayn("scritture ferme oltre 60 ms", kk.stood); if (kk.stood) queue_say(); sayn("scritture ferme oltre 300 ms", stuck); sayn("coda di lettura, massimo", b_most); sayn("scrittura piu' lunga, ms", longest_out); sayn("attesa massima di un'immagine, ms", wait_max); if (touch_n) { sayn("dal tocco all'immagine, media ms", touch_sum / touch_n); sayn("dal tocco all'immagine, massimo ms", touch_max); } sayn("immagini che hanno fatto coda", late); average("attesa media di un'immagine, centesimi di ms", t_wait, pics); sayn("blocchi rovinati, usati lo stesso", aa_tls_damaged); sayn("blocchi ricevuti, KB", ring_n >> 10); average("decodifica, centesimi di ms", t_dec, pics); average("schermo, centesimi di ms", t_show, shown); sayn("pezzi audio saltati", snd[0].dropped + snd[1].dropped + snd[2].dropped); }
                 if (usb != INVALID_HANDLE_VALUE) {
                     static u32 g[1 + 24 * 5]; if (io(AAD_LOG, NULL, 0, g, sizeof g, NULL)) { u32 k, z = g[0] < 24 ? g[0] : 24; EnterCriticalSection(&cs_log); for (k = 0; k < z; k++) { AadProbe *p = (AadProbe *)(g + 1) + k; rpt_s("probe "); rpt_x(p->ids); rpt_s(" if "); rpt_u(p->ifnum); rpt_s(" classe "); rpt_x(p->cls); rpt_s(" ep "); rpt_u(p->eps); rpt_s(" punti "); rpt_u(p->score); rpt_nl(); } LeaveCriticalSection(&cs_log); }

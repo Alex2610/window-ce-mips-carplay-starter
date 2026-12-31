@@ -35,6 +35,7 @@
 265	DestroyWindow
 266	ShowWindow
 267	UpdateWindow
+286	FindWindowW
 379	waveOutGetNumDevs
 380	waveOutGetDevCaps
 381	waveOutGetVolume
@@ -48,6 +49,7 @@
 459	RegEnumValueW
 460	RegEnumKeyExW
 461	RegOpenKeyExW
+463	RegQueryValueExW
 492	CreateThread
 493	CreateProcessW
 494	EventModify
@@ -77,6 +79,7 @@
 858	MessageBoxW
 859	DispatchMessageW
 864	PeekMessageW
+865	PostMessageW
 870	TranslateMessage
 885	GetSystemMetrics
 895	CreateFontIndirectW

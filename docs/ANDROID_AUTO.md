@@ -8,18 +8,18 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 12)
+## Status (31 December 2026, version 13)
 
 | Part | State |
 |---|---|
 | USB connection, switch to accessory mode | Works in the car |
 | Unplugging is noticed, the USB stick works again afterwards | Works in the car |
 | TLS and certificate | Accepted by the phone |
-| Video, 800×480 | Works in the car, no decoder errors. In version 11 about 120 ms from arrival to screen, of which 24 ms decoding and 17 ms drawing. Version 12 avoids the queue and gives touch its own thread, not in the car yet |
+| Video, 800×480 | Works in the car, no decoder errors. In version 11 about 120 ms from arrival to screen, of which 24 ms decoding and 17 ms drawing. Version 12 avoids the queue and gives touch its own thread, not measured in the car yet |
 | Damaged data that arrives | Found and repaired, all of them (37 in the longest session). The original project saw the same fault on another unit |
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator, not confirmed in the car |
-| Sound over USB | Data arrives, never heard. Music over Bluetooth works if Bluetooth is chosen as the source before the program starts |
+| Sound over USB | Data arrives, never heard. Music plays in the car if Bluetooth is chosen as the source. Version 13 asks the unit for that source when the picture starts and puts the previous one back at the end. Emulator only so far. It does this only if MicomManager reports version 9.1.3.0210, otherwise it leaves the source alone |
 | Microphone | Not written. The channel opens and stays silent |
 
 ## Still to do
@@ -50,7 +50,7 @@ The phone only accepts a head unit with a certificate from Google's chain. `aa_r
 ./build.sh aadrv aa_usb aa_run play264
 ```
 
-The files are in `build/`. Values you can change with `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=1`, `AA_MINUTES=30`, `AA_NO_SOUND`.
+The files are in `build/`. Values you can change with `XFLAGS="-D..."`: `AAP_DPI=140`, `AAP_VIDEO_UNACKED=1`, `AA_MINUTES=30`, `AA_NO_SOUND`, `AA_SOURCE=5` (`-1` leaves the sound source alone).
 
 ## Test
 
