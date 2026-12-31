@@ -330,6 +330,7 @@ static void sources(void) {
     static int asked; static u32 told; int k = aa && !over ? aap_music_asked(aa) : asked, st = snd_started, n;
     if (AA_SOURCE < 0) return;
     snd_started = 0;
+    if (k < asked) asked = k;                                                  /* a new conversation counts from 0 */
     if (k != asked || (st & 1)) { asked = k; if (!src_at && !key_n) music_on(); }
     keys();
     if (src_at && now() - src_at > 1500) { src_at = 0; media_on(); }
@@ -458,7 +459,7 @@ static DWORD watcher(void *arg) {
     return 0;
 }
 static int session(void) {
-    static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached; HANDLE tr, tw, to, tm = NULL; DWORD tid;
+    static AapConfig c; u32 i, quiet = 0, bad = 0; AadState s; int reached, back = 0; HANDLE tr, tw, to, tm = NULL; DWORD tid; static int times; u32 change = state(&s) ? s.change : 0;
     c.send = on_send; c.lock = on_lock; c.ms = on_ms; c.log = on_log; c.video = on_video; c.audio = on_audio; c.mic = on_mic; c.damage = on_damage;
 #ifndef AA_CABLE_ONLY
     { u32 n; c.cert = (const char *)load(L"\\Temp\\aa_cert.pem", &n); c.certlen = n + 1; c.key = (const char *)load(L"\\Temp\\aa_key.pem", &n); c.keylen = n + 1; if (!c.cert || !c.key) { say(TR("certificato o chiave illeggibili", "certificate or key cannot be read")); return 0; } }
@@ -498,8 +499,21 @@ static int session(void) {
         diag(TR("H porta ", "H port "), 1); dump(at);
     }
 #endif
-    over = 1; mic_stop = 1; if (tm) { SetEvent(mic_ev); WaitForSingleObject(tm, 4000); }                   /* first of all: the microphone off */
+    /* The phone may go away in the first second and come back as an accessory by itself, once its Android Auto has started (seen in the car, with the unit's own programs running).
+     * Nothing was shown yet, so everything can begin again */
+    if (!pics && !quit && !bye_at && ++times <= 4) { Sleep(300); back = state(&s) && (s.kind != AAD_ACCESSORY || s.change != change); }
+    if (!back) over = 1;
+    mic_stop = 1; if (tm) { SetEvent(mic_ev); WaitForSingleObject(tm, 4000); }                   /* first of all: the microphone off */
     stop_write = 1; SetEvent(o_ev); WaitForSingleObject(to, 1500); stop_read = 1;
+    if (back) {
+        WaitForSingleObject(tr, 12000); if (tw) WaitForSingleObject(tw, 2000);
+        say(TR("il telefono si e' staccato all'inizio: aspetto che torni", "the phone went away at the start: waiting for it to come back")); tell(TR(L"Il telefono si ricollega, aspetta...", L"The phone connects again, please wait..."));
+        CloseHandle(to); CloseHandle(tr); if (tw) CloseHandle(tw); if (tm) CloseHandle(tm);
+        VirtualFree(blk, 0, MEM_RELEASE); VirtualFree(outq, 0, MEM_RELEASE); if (ring) VirtualFree(ring, 0, MEM_RELEASE); CloseHandle(b_ev); CloseHandle(o_ev); if (mic_ev) { HANDLE e = mic_ev; mic_ev = NULL; CloseHandle(e); }
+        b_in = b_out = o_in = o_out = ring_n = 0; stop_write = stop_read = 0; mic_stop = mic_want = 0; out_dead = 0; out_since = 0;
+        aa = NULL;                                                              /* not closed: the main thread may be looking at it. 100 KB, four times at most */
+        return -1;
+    }
     reached = aap_state(aa); return reached;
 }
 static DWORD work(void *arg) {
@@ -522,7 +536,7 @@ static DWORD work(void *arg) {
         if (s.change != seen) { seen = s.change; since = now(); }
         if (s.kind != last) { last = s.kind; sayn(s.kind == AAD_ACCESSORY ? TR("telefono in modo accessorio", "phone in accessory mode") : s.kind == AAD_PHONE ? TR("telefono visto (ADB)", "phone seen (ADB)") : TR("nessun telefono", "no phone"), s.attaches); if (s.kind) { sayx(TR("identificativo", "identifier"), s.ids); } if (s.kind == AAD_ACCESSORY) { sayx("endpoint IN", s.ep_in); sayx("endpoint OUT", s.ep_out); } }
         if (home && !asked && !s.kind && !hint && now() - since > 15000) { hint = 1; tell(TR(L"Collega il telefono. Se lo e' gia', scollega e ricollega", L"Connect the phone. If it is, unplug it and connect again")); }
-        if (s.kind == AAD_ACCESSORY && now() - since > 500) { session(); break; }
+        if (s.kind == AAD_ACCESSORY && now() - since > 500) { if (session() != -1) break; last = 99; since = now(); continue; }
         if (s.kind == AAD_PHONE && !asked && now() - since > 4000) {                             /* it settles first: a Samsung comes and goes when its mode changes */
             if (tries++ == 3) { say(TR("AOA non riuscito", "AOA failed")); break; }
             tell(TR(L"Chiedo al telefono Android Auto...", L"Asking the phone for Android Auto...")); diag(TR("A porta ", "A port "), 1);
@@ -600,7 +614,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 21 (", "Android Auto for MediaNav, version 21 (") __DATE__ ")");
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 22 (", "Android Auto for MediaNav, version 22 (") __DATE__ ")");
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }
     dec = h264_open((void *)(((u32)mem + 31) & ~31u), PW, PH); y2r_init_colour(0);
