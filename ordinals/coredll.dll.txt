@@ -11,6 +11,8 @@
 90	CreateDIBSection
 95	RegisterClassW
 160	CreateDirectoryW
+161	RemoveDirectoryW
+165	DeleteFileW
 166	GetFileAttributesW
 167	FindFirstFileW
 168	CreateFileW
@@ -25,6 +27,8 @@
 235	RegisterDevice
 236	DeregisterDevice
 246	CreateWindowExW
+247	SetWindowPos
+248	GetWindowRect
 249	GetClientRect
 250	InvalidateRect
 260	BeginPaint
@@ -77,6 +81,8 @@
 557	KernelIoControl
 621	CeSetThreadPriority
 702	SetForegroundWindow
+708	SetCapture
+709	ReleaseCapture
 717	GetVersionExW
 858	MessageBoxW
 859	DispatchMessageW

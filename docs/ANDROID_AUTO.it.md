@@ -8,19 +8,25 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 16)
+## Stato (31 dicembre 2026, versione 17)
 
 | Parte | Stato |
 |---|---|
 | Collegamento USB e passaggio in modo accessorio | Funziona in auto |
 | Lo scollegamento viene visto e la chiavetta funziona di nuovo | Funziona in auto |
 | TLS e certificato | Accettati dal telefono |
-| Video 800×480 | Funziona in auto, nessun errore del decoder. Nella versione 15, con la musica, il ritardo cresceva fino a 3 secondi e si perdevano immagini. La versione 16 trattiene le conferme che permettono al telefono di inviare troppo, invia da un thread a parte e decifra più in fretta. Non ancora provata in auto |
+| Video 800×480 | Funziona in auto, nessun errore del decoder. Nella versione 15, con la musica, il ritardo cresceva fino a 3 secondi e si perdevano immagini. La versione 16 trattiene le conferme che permettono al telefono di inviare troppo, invia da un thread a parte e decifra più in fretta: in auto il ritardo è quasi sparito |
 | Dati alterati in arrivo | Trovati e riparati, tutti (37 nella sessione più lunga). Il progetto originale ha visto lo stesso difetto su un'altra unità |
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore, non confermato in auto |
-| Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire, non ancora provata in auto. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
+| Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
 | Microfono | Non scritto. Il canale si apre e resta muto |
+
+## Nella memoria dell'autoradio, con un pulsante fluttuante
+
+`aa_button.exe` avviato dalla chiavetta propone di copiare Android Auto in `\Storage Card4\AndroidAuto`, e in seguito di aggiornarlo o rimuoverlo. Scrive solo in quella cartella e prima chiede. Avviato da lì mostra un piccolo pulsante sopra tutto il resto: un tocco avvia Android Auto, che aspetta il telefono. Si trascina per spostarlo e si tiene premuto 3 secondi per chiuderlo. Niente parte da solo all'accensione: `aa_button.exe` va avviato una volta.
+
+Da lì `aa_run.exe` si chiude da solo quando il telefono viene staccato, rinuncia dopo dieci minuti senza telefono, non ha limite di tempo con il telefono collegato e lascia `aa_report.txt` in quella cartella. Al telefono viene detto sempre che l'auto è parcheggiata, quindi i suoi blocchi durante la guida non funzionano: non usarlo guidando. Per ora provato solo nell'emulatore.
 
 ## Che cosa manca
 
