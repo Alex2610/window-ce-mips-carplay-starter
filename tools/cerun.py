@@ -435,6 +435,9 @@ class Emu:
         if not p or (not new and not os.path.isfile(p)):
             self.error = 2 if p else 3
             return ERR
+        if a(4) == 1 and os.path.exists(p):                                          # CREATE_NEW
+            self.error = 80
+            return ERR
         self.say("%s %s" % ("writes" if a(1) & 0x40000000 else "reads", n))
         return self.handle(open(p, "wb+" if a(4) in (1, 2) else "ab+" if new else "rb+" if a(1) & 0x40000000 else "rb"))
 

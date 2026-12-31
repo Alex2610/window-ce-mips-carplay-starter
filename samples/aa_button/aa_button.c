@@ -3,7 +3,10 @@
  * It writes only in that folder. One exception, after a question of its own: \Storage Card\iTaskMgr.exe (samples/aa_boot), which shows the button when the unit is switched on. If a
  * file of that name is there and is not ours, it stays as it is.
  * The unit's own ULC_launcher.exe runs \MD\ULC2_recovery.exe whenever a stick appears. A copy of this program with that name on the stick shows the button without a question when the
- * folder has the same files as the stick; only when they differ, or nothing is installed yet, it asks. */
+ * folder has the same files as the stick; only when they differ, or nothing is installed yet, it asks.
+ * Nothing is overwritten: new files are made with CREATE_NEW, which Windows refuses when the name exists, and before that only files are deleted that we wrote ourselves (names and
+ * checksums in installati.txt). The factory's programs are read before and after, and the result goes to aa_controllo.txt next to this program.
+ * A copy with the name aa_rimuovi.exe takes everything away again. */
 #include "wince.h"
 
 #define DISK L"\\Storage Card4"
@@ -30,19 +33,97 @@ static u8 *load(const WCHAR *p, u32 *n) {
     if (d && (!ReadFile(f, d, size, &got, NULL) || got != size)) { VirtualFree(d, 0, MEM_RELEASE); d = NULL; }
     CloseHandle(f); *n = size; return d;
 }
-static int save(const WCHAR *p, const void *d, u32 n) {
-    DWORD w = 0; HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); int ok; if (f == INVALID_HANDLE_VALUE) return 0;
+static int put(const WCHAR *p, const void *d, u32 n, DWORD how) {
+    DWORD w = 0; HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, how, FILE_ATTRIBUTE_NORMAL, NULL); int ok; if (f == INVALID_HANDLE_VALUE) return 0;
     ok = WriteFile(f, d, n, &w, NULL) && w == n && FlushFileBuffers(f); CloseHandle(f); return ok;
 }
+static int save(const WCHAR *p, const void *d, u32 n) { return put(p, d, n, CREATE_ALWAYS); }             /* only for our own small notes */
+#define ONLY_NEW 1                              /* CREATE_NEW: Windows itself refuses when the name exists */
 static int copy(const WCHAR *a, const WCHAR *b) {                               /* and read again: what is there has to be what was meant */
     u32 n = 0, m = 0, i; u8 *d = load(a, &n), *e; int ok; if (!d) return 0;
-    ok = save(b, d, n); e = ok ? load(b, &m) : NULL; ok = e && m == n; for (i = 0; ok && i < n; i++) if (d[i] != e[i]) ok = 0;
+    ok = put(b, d, n, ONLY_NEW); e = ok ? load(b, &m) : NULL; ok = e && m == n; for (i = 0; ok && i < n; i++) if (d[i] != e[i]) ok = 0;
     if (e) VirtualFree(e, 0, MEM_RELEASE);
     VirtualFree(d, 0, MEM_RELEASE); return ok;
 }
 static int camera(void);
 static int start(const WCHAR *p) { PROCESS_INFORMATION pi; if (!CreateProcessW(p, NULL, NULL, NULL, FALSE, 0, NULL, NULL, NULL, &pi)) return 0; CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return 1; }
 static int close_old(void) { HWND w; int i; for (i = 0; i < 40 && (w = FindWindowW(CLASS, NULL)) != NULL; i++) { if (!(i % 10)) PostMessageW(w, WM_CLOSE, 0, 0); Sleep(100); } Sleep(300); return i < 40; }
+
+/* ---------------------------------------------------------------- what is ours, and did anything else change? */
+#define LIST HOME L"\\installati.txt"
+static u32 crc_of(u32 c, const u8 *d, u32 n) { static u32 t[256]; u32 i, k, v; if (!t[1]) for (i = 0; i < 256; i++) { for (v = i, k = 0; k < 8; k++) v = v & 1 ? v >> 1 ^ 0xedb88320u : v >> 1; t[i] = v; } for (i = 0; i < n; i++) c = t[(c ^ d[i]) & 255] ^ c >> 8; return c; }
+/* 0: cannot be read */
+static int sum(const WCHAR *p, u32 *crc, u32 *size) {
+    static u8 b[32768]; DWORD g = 0; u32 c = 0xffffffffu, n = 0; int ok = 1; HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | 2, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    while ((ok = ReadFile(f, b, sizeof b, &g, NULL)) != 0 && g) { c = crc_of(c, b, g); n += g; }
+    CloseHandle(f); *crc = ~c; *size = n; return ok != 0;
+}
+static char note[6000]; static u32 note_n;                                      /* the text of aa_controllo.txt */
+static void add(const char *t) { while (*t && note_n < sizeof note) note[note_n++] = *t++; }
+static void addw(const WCHAR *t) { for (; *t && note_n < sizeof note; t++) note[note_n++] = *t < 127 ? (char)*t : '?'; }
+static void addx(u32 v) { int i; for (i = 28; i >= 0 && note_n < sizeof note; i -= 4) note[note_n++] = "0123456789abcdef"[v >> i & 15]; }
+static void note_save(void) { WCHAR p[MAX_PATH]; join(p, dir, L"aa_controllo.txt"); save(p, note, note_n); }
+
+static const WCHAR *const factory[] = {L"\\Storage Card\\System\\AppMain.exe", L"\\Storage Card\\System\\MicomManager.exe", L"\\Storage Card\\System\\Blue.exe", L"\\Storage Card\\System\\MgrUSB.exe",
+    L"\\Storage Card\\System\\MgrIpod.exe", L"\\Storage Card\\System\\MgrDAB.exe", L"\\Storage Card\\System\\CmnDll.dll", L"\\Storage Card\\System\\CodeChecker.exe", L"\\Storage Card\\System\\UpgradeManager.exe",
+    DISK L"\\NNG\\nngnavi.exe"};
+#define FACTORY 10
+static struct { int is; u32 crc, size; } was[FACTORY];
+static void factory_before(void) { int i; for (i = 0; i < FACTORY; i++) was[i].is = sum(factory[i], &was[i].crc, &was[i].size); }
+/* number of files that are not what they were. seen: how many could be compared */
+static int factory_after(int *seen) {
+    int i, bad = 0; *seen = 0; add("\r\nFile Renault, prima e dopo:\r\n");
+    for (i = 0; i < FACTORY; i++) {
+        u32 c = 0, n = 0; int is = sum(factory[i], &c, &n), same_ = is == was[i].is && (!is || (c == was[i].crc && n == was[i].size));
+        add(!is && !was[i].is ? "  non leggibile o assente  " : same_ ? "  INVARIATO  " : "  DIVERSO    "); if (is) { addx(c); add("  "); } addw(factory[i]); add("\r\n");
+        if (!same_) bad++; else if (is) ++*seen;
+    }
+    return bad;
+}
+static int hexval(u8 c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
+/* installati.txt has one line per file: checksum, blank, name. 1 = that name is in the list with this checksum, 2 = with another one, 0 = not there */
+static int listed(const u8 *t, u32 n, const WCHAR *name, u32 crc) {
+    u32 i = 0;
+    while (i + 9 < n) {
+        u32 v = 0, k; int bad = 0; for (k = 0; k < 8; k++) { int h = hexval(t[i + k]); if (h < 0) bad = 1; v = v << 4 | (u32)(h & 15); }
+        if (!bad && t[i + 8] == ' ') { for (k = 0; name[k] && i + 9 + k < n && t[i + 9 + k] == (u8)name[k]; k++) { } if (!name[k] && i + 9 + k < n && t[i + 9 + k] == '\r') return v == crc ? 1 : 2; }
+        while (i < n && t[i] != '\n') i++;
+        i++;
+    }
+    return 0;
+}
+/* is the folder ours? The first versions had no list: then the button in it has to be our button */
+static int our_folder(void) {
+    static const WCHAR sign[] = CLASS; u32 n = 0, i; u8 *d; int r = 0;
+    if (!there(HOME) || there(LIST)) return 1;
+    d = load(HOME L"\\aa_button.exe", &n); if (!d) return 0;
+    for (i = 0; !r && i + sizeof sign <= n; i++) { u32 k; for (k = 0; k < sizeof sign && d[i + k] == ((const u8 *)sign)[k]; k++) { } r = k == sizeof sign; }
+    VirtualFree(d, 0, MEM_RELEASE); return r;
+}
+/* the name of a file in our folder that we did not write like that, or NULL */
+static const WCHAR *foreign(void) {
+    WCHAR p[MAX_PATH]; u32 n = 0, c, z; u8 *l = load(LIST, &n); int i; const WCHAR *r = NULL;
+    for (i = 0; l && !r && i < FILES; i++) { join(p, HOME L"\\", files[i]); if (there(p) && (!sum(p, &c, &z) || listed(l, n, files[i], c) != 1)) r = files[i]; }
+    if (l) VirtualFree(l, 0, MEM_RELEASE);
+    return r;
+}
+static int write_list(void) {
+    static char t[600]; WCHAR p[MAX_PATH]; u32 n = 0, c, z; int i, k;
+    for (i = 0; i < FILES; i++) { join(p, HOME L"\\", files[i]); if (!sum(p, &c, &z)) return 0; for (k = 28; k >= 0; k -= 4) t[n++] = "0123456789abcdef"[c >> k & 15]; t[n++] = ' '; for (k = 0; files[i][k]; k++) t[n++] = (char)files[i][k]; t[n++] = '\r'; t[n++] = '\n'; }
+    return save(LIST, t, n);
+}
+/* a line of text on the screen while files are read */
+static const WCHAR *busy_text; static HWND busy_w;
+static i32 busy_proc(HWND h, u32 m, u32 wp, i32 lp) {
+    if (m == WM_PAINT) { PAINTSTRUCT ps; RECT r = {0, 0, 560, 90}; HANDLE dc = BeginPaint(h, &ps), b = CreateSolidBrush(RGB(28, 92, 160)); FillRect(dc, &r, b); DeleteObject(b); SetTextColor(dc, RGB(255, 255, 255)); SetBkMode(dc, TRANSPARENT); DrawTextW(dc, busy_text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE); EndPaint(h, &ps); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
+}
+static void busy(const WCHAR *t) {
+    static WNDCLASSW wc; if (busy_w) { DestroyWindow(busy_w); busy_w = NULL; } if (!t) return;
+    busy_text = t; if (!wc.lpszClassName) { wc.lpfnWndProc = busy_proc; wc.lpszClassName = L"StarterAABusy"; RegisterClassW(&wc); }
+    busy_w = CreateWindowExW(WS_EX_TOPMOST, L"StarterAABusy", L"", WS_POPUP | WS_VISIBLE, 120, 195, 560, 90, NULL, NULL, NULL, NULL); if (busy_w) UpdateWindow(busy_w);
+}
 
 /* 0 no such file, 1 ours, 2 somebody else's */
 static int boot_file(void) {
@@ -57,7 +138,8 @@ static void boot_on(void) {
     WCHAR a[MAX_PATH]; int f = boot_file(); join(a, dir, L"aa_boot.exe");
     if (!there(a)) return;
     if (f == 2) { ask(L"Avvio automatico non possibile: " BOOT L" esiste gia' e non e' nostro. Non lo tocco.", MB_OK); return; }
-    if (ask(L"Mostrare il pulsante AA da solo all'accensione?\nScrive un solo file: " BOOT L"\nPer toglierlo: chiavetta, poi No = rimuovi.", MB_YESNO) != 6) { if (!boot_off()) ask(L"L'avvio automatico non si cancella, ma ora non fa piu' niente.", MB_OK); return; }
+    if (ask(L"Mostrare il pulsante AA da solo all'accensione?\nScrive un solo file: " BOOT L"\nPer toglierlo: aa_rimuovi.exe dalla chiavetta.", MB_YESNO) != 6) { if (!boot_off()) ask(L"L'avvio automatico non si cancella, ma ora non fa piu' niente.", MB_OK); return; }
+    if (f == 1 && !DeleteFileW(BOOT)) { ask(L"Il vecchio avvio automatico non si lascia sostituire: resta com'era.", MB_OK); return; }
     if (!copy(a, BOOT)) { boot_off(); ask(L"Quella memoria non si lascia scrivere: niente avvio automatico. Il resto funziona.", MB_OK); return; }
     if (!save(ALLOWED, "1", 1)) { boot_off(); ask(L"Avvio automatico non riuscito, l'ho tolto.", MB_OK); return; }
     DeleteFileW(TRIES);
@@ -65,11 +147,30 @@ static void boot_on(void) {
 /* Started at power on. Five starts in a row that did not last: something is wrong, stay away until somebody installs it again */
 static int boot_try(void) { u32 n = 0; u8 *d = load(TRIES, &n), t = 1; if (d) { t = (u8)(d[0] + 1); VirtualFree(d, 0, MEM_RELEASE); } return t <= TRUST && save(TRIES, &t, 1); }
 
-static void remove_all(void) {
-    WCHAR p[MAX_PATH]; int i, left = !boot_off();
-    for (i = 0; i < FILES; i++) { join(p, HOME L"\\", files[i]); if (there(p) && !DeleteFileW(p)) left++; }
-    DeleteFileW(HOME L"\\aa_report.txt"); DeleteFileW(HOME L"\\aa_button.pos"); RemoveDirectoryW(HOME);
-    ask(left ? L"Qualche file non si cancella. Spegni e riaccendi l'autoradio, poi riprova." : L"Android Auto rimosso dalla memoria dell'autoradio.", MB_OK);
+/* takes away what we wrote, and nothing else. Returns the number of our files that are still there */
+static int take_away(void) {
+    static const WCHAR *const notes[] = {L"aa_report.txt", L"aa_button.pos", L"avvio.on", L"avvio.cnt", L"installati.txt"}; WCHAR p[MAX_PATH]; int i, left = 0, b = boot_file();
+    add("\r\nTolti:\r\n");
+    if (b == 1) { boot_off(); if (there(BOOT)) left++; else { add("  "); addw(BOOT); add("\r\n"); } } else if (b == 2) add("  (iTaskMgr.exe non e' nostro: lasciato dov'e')\r\n");
+    for (i = 0; i < FILES; i++) { join(p, HOME L"\\", files[i]); if (!there(p)) continue; DeleteFileW(p); if (there(p)) { left++; add("  NON TOLTO "); } else add("  "); addw(p); add("\r\n"); }
+    if (!left) for (i = 0; i < 5; i++) { join(p, HOME L"\\", notes[i]); if (there(p)) DeleteFileW(p); }
+    RemoveDirectoryW(HOME); return left;
+}
+static void uninstall(int sure) {
+    int left, bad, seen, rest; WCHAR m[MAX_PATH];
+    if (!there(HOME) && boot_file() != 1) { ask(L"Android Auto non e' installato: non c'e' niente da rimuovere.", MB_OK); return; }
+    if (!our_folder()) { ask(L"La cartella " HOME L" non e' stata fatta da questo programma. Non la tocco.", MB_OK); return; }
+    if (!sure && ask(L"Rimuovo Android Auto e l'avvio automatico dall'autoradio?\nI file Renault non vengono toccati.", MB_YESNO) != 6) return;
+    if (FindWindowW(L"StarterAA", NULL)) { ask(L"Android Auto e' aperto: chiudilo e riprova.", MB_OK); return; }
+    if (!close_old()) { ask(L"Il pulsante non si chiude. Spegni e riaccendi l'autoradio, poi riprova.", MB_OK); return; }
+    note_n = 0; add("aa_rimuovi\r\n"); busy(L"Controllo i file Renault, aspetta..."); factory_before(); busy(L"Rimuovo...");
+    left = take_away(); busy(L"Ricontrollo i file Renault, aspetta..."); bad = factory_after(&seen); rest = there(HOME); busy(NULL);
+    if (rest && !left) add("\r\nNella cartella ci sono altri file, non nostri: lasciati li'.\r\n");
+    note_save();
+    if (bad) join(m, L"ATTENZIONE: un file Renault risulta diverso da prima. Guarda aa_controllo.txt e non spegnere.", L"");
+    else if (left) join(m, L"Qualche file nostro non si cancella. Spegni e riaccendi l'autoradio, poi riprova.", L"");
+    else join(m, rest ? L"Rimosso. Nella cartella restano file non nostri, li ho lasciati." : L"Rimosso tutto.", seen ? L"\nFile Renault controllati: invariati.\nOra spegni e riaccendi l'autoradio." : L"\nNon ho potuto leggere i file Renault per confrontarli.\nOra spegni e riaccendi l'autoradio.");
+    ask(m, MB_OK);
 }
 static int camera(void) { HWND w = FindWindowW(L"RVC WND", NULL); return w && IsWindowVisible(w); }
 static int equal(const WCHAR *a, const WCHAR *b) {
@@ -90,26 +191,32 @@ static int by_itself(void) {
     return 0;
 }
 static void install(void) {
-    WCHAR a[MAX_PATH], b[MAX_PATH]; ULARGE fr, to, al; int i, here = there(HOME L"\\aa_run.exe");
+    WCHAR a[MAX_PATH], b[MAX_PATH]; ULARGE fr, to, al; int i, bad, seen, here = there(HOME L"\\aa_run.exe") || there(HOME L"\\aa_button.exe");
     if (!there(DISK L"\\NNG")) { ask(L"Non trovo " DISK L"\\NNG: non e' la memoria che conosco. Non ho scritto niente.", MB_OK); return; }
     for (i = 0; i < FILES; i++) { join(a, dir, files[i]); if (!there(a)) { join(b, L"Manca sulla chiavetta: ", files[i]); ask(b, MB_OK); return; } }
+    if (!our_folder()) { ask(L"La cartella " HOME L" esiste gia' e non e' nostra. Non scrivo niente.", MB_OK); return; }
     if (here) {
-        int r = ask(L"Android Auto e' gia' nell'autoradio.\nSi' = aggiorna   No = rimuovi", 3);                /* 3: yes, no, cancel */
+        const WCHAR *x; int r = ask(L"Android Auto e' gia' nell'autoradio.\nSi' = aggiorna   No = rimuovi", 3);                /* 3: yes, no, cancel */
         if (r != 6 && r != 7) return;
-        if (r == 7 && ask(L"Lo rimuovo davvero?", MB_YESNO) != 6) return;
+        if (r == 7) { if (ask(L"Lo rimuovo davvero?", MB_YESNO) == 6) uninstall(1); return; }
+        if ((x = foreign()) != NULL) { join(b, L"Questo file e' stato cambiato dopo l'installazione. Lo sostituisco?\n", x); if (ask(b, MB_YESNO) != 6) return; }
         if (FindWindowW(L"StarterAA", NULL)) { ask(L"Android Auto e' aperto: chiudilo e riprova.", MB_OK); return; }
         if (!close_old()) { ask(L"Il pulsante non si chiude. Spegni e riaccendi l'autoradio, poi riprova.", MB_OK); return; }
-        if (r == 7) { remove_all(); return; }
     } else if (ask(L"Copio Android Auto nella memoria dell'autoradio?\n" HOME, MB_YESNO) != 6) return;
     memset(&fr, 0, sizeof fr); if (!GetDiskFreeSpaceExW(DISK, &fr, &to, &al) || (!fr.hi && fr.lo < 8u << 20)) { ask(L"Poco spazio sulla memoria 4 (servono 8 MB). Non ho scritto niente.", MB_OK); return; }
-    CreateDirectoryW(HOME, NULL);
+    note_n = 0; add("Installazione di Android Auto\r\n"); busy(L"Controllo i file Renault, aspetta..."); factory_before(); busy(L"Copio...");
+    CreateDirectoryW(HOME, NULL); add("\r\nScritti:\r\n");
     for (i = 0; i < FILES; i++) {
         join(a, dir, files[i]); join(b, HOME L"\\", files[i]);
-        if (!copy(a, b)) { join(a, L"Copia non riuscita: ", files[i]); ask(a, MB_OK); if (!here) remove_all(); return; }
+        if (here && there(b)) DeleteFileW(b);                                    /* ours, see above. A file that is still there makes copy fail */
+        if (!copy(a, b)) { int had = there(b); busy(NULL); join(a, had ? L"Esiste gia' e non lo sovrascrivo: " : L"Copia non riuscita: ", files[i]); ask(a, MB_OK); if (!here && !had) take_away(); return; }
+        add("  "); addw(b); add("\r\n");
     }
-    boot_on();
+    write_list(); busy(NULL); boot_on(); if (boot_file() == 1) { add("  "); addw(BOOT); add("\r\n"); }
+    busy(L"Ricontrollo i file Renault, aspetta..."); bad = factory_after(&seen); busy(NULL); note_save();
+    if (bad) { ask(L"ATTENZIONE: un file Renault risulta diverso da prima. Guarda aa_controllo.txt sulla chiavetta e non spegnere.", MB_OK); return; }
     if (!start(HOME L"\\aa_button.exe")) { ask(L"Copiato, ma il pulsante non parte.", MB_OK); return; }
-    ask(L"Fatto. Togli la chiavetta e premi il pulsante AA.", MB_OK);
+    ask(seen ? L"Fatto. File Renault controllati: invariati.\nTogli la chiavetta e premi il pulsante AA." : L"Fatto. Non ho potuto leggere i file Renault per confrontarli.\nTogli la chiavetta e premi il pulsante AA.", MB_OK);
 }
 
 static void text(HANDLE dc, const WCHAR *s, int y, int h, int size, u32 rgb) {
@@ -155,7 +262,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     p[0] = 0; GetModuleFileNameW(NULL, p, MAX_PATH); for (i = 0; p[i]; i++) if (p[i] == '\\') last = i;
     for (i = 0; i <= last; i++) dir[i] = p[i];
     dir[i] = 0;
-    if (!same(dir, HOME L"\\")) { if (!same(p + last + 1, L"ULC2_recovery.exe") || !by_itself()) install(); TerminateProcess(CE_CURPROC, 0); }
+    if (!same(dir, HOME L"\\")) { if (same(p + last + 1, L"aa_rimuovi.exe")) uninstall(0); else if (!same(p + last + 1, L"ULC2_recovery.exe") || !by_itself()) install(); TerminateProcess(CE_CURPROC, 0); }
     if (FindWindowW(CLASS, NULL)) TerminateProcess(CE_CURPROC, 0);               /* one is enough */
     if (boot) {
         if (!boot_try()) TerminateProcess(CE_CURPROC, 0);
