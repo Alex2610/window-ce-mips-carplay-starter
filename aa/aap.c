@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* see aap.h. Written from the behaviour that open head unit projects describe (aasdk, OpenAuto, openauto-prodigy), no code of theirs is in here.
  *
  * A frame: channel, flags, length of what follows (16 bit), only in the first one of several: length of the whole message (32 bit). Big endian.

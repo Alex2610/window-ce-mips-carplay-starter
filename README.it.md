@@ -99,4 +99,4 @@ Il decoder dà le stesse immagini di ffmpeg, bit per bit. `decoder/test.sh` lo c
 - Emulazione: [Unicorn](https://www.unicorn-engine.org).
 - Gran parte del codice è stata scritta da Claude, l'AI di Anthropic, e provata da una persona in un'auto parcheggiata.
 
-Licenza MIT, vedi [LICENSE](LICENSE). Nessuna garanzia: lo fai sul tuo dispositivo e a tuo rischio. Windows, CarPlay, Hyundai e gli altri nomi appartengono ai rispettivi proprietari, che non hanno nulla a che fare con questo progetto.
+Il progetto originale: licenza MIT, vedi [LICENSE](LICENSE). La parte Android Auto di questo fork: GPL 3 o successiva. Mbed TLS: Apache 2.0. Quale file ha quale licenza: [LICENSES.md](LICENSES.md). Nessuna garanzia: lo fai sul tuo dispositivo e a tuo rischio. Windows, CarPlay, Hyundai e gli altri nomi appartengono ai rispettivi proprietari, che non hanno nulla a che fare con questo progetto.

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aap.h: the head unit's side of Android Auto over a cable. Plain C without an operating system: the program around it moves the bytes,
  * shows the pictures and plays the sound. What the phone sends goes into aap_feed, everything else happens in the callbacks. */
 #ifndef AAP_H

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aa_boot: shows the floating button of Android Auto when the unit is switched on. aa_button installs it, after asking, as \Storage Card\iTaskMgr.exe: one of the names that the
  * unit's own ULC_launcher.exe (software 9.1.3) looks for at power on, and that the factory left empty.
  * It must never be in the way of the unit's own start: the first copy starts a second one and ends at once. The second one waits for \Storage Card4 and starts aa_button.exe there.

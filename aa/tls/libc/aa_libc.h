@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* The few functions of a C library that the TLS library wants, see aa_libc.c. memcpy and memset come from coredll.dll */
 #ifndef AA_LIBC_H
 #define AA_LIBC_H

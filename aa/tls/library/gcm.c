@@ -1,3 +1,5 @@
+/* CHANGED FILE: this is not the original of Mbed TLS 2.28. Changed in December 2026 by Alex2610 for Android Auto for MediaNav: whole blocks of data go to the faster code in aa_gcm.c.
+ * Used and passed on here under the Apache License 2.0, the changes too (see aa/tls/LICENSE) */
 /*
  *  NIST SP800-38D compliant GCM implementation
  *

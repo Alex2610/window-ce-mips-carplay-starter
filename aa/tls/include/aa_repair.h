@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* the last record that did not pass its check: len bytes, wrong from byte at on (-1: not found), x = the changed bits; h and d allow a longer search on a PC */
 #ifndef AA_REPAIR_H
 #define AA_REPAIR_H

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aa_gcm.c: whole blocks of AES-GCM, faster than the general code of Mbed TLS (part of this project, not of Mbed TLS). Music and pictures are some 400 KB per second, and the
  * processor has little to spare. The hash takes a byte at a time (4 KB of table for every key) and the counter mode reuses what does not change between two blocks.
  * Table lookups depend on the key and the data, as in the table based AES of Mbed TLS: fine for a cable in your own car, not for a server that others share */

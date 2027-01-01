@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* source.h: which source the unit plays, and how to ask for another. For aa_run and aa_sound */
 #ifndef AA_SOURCE_H
 #define AA_SOURCE_H

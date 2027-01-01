@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aadrv.h: what aadrv.dll (device AAD1:) understands. All numbers are 32 bit */
 #ifndef AADRV_H
 #define AADRV_H
