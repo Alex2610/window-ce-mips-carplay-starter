@@ -644,7 +644,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 24 (", "Android Auto for MediaNav, version 24 (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 24 dev (", "Android Auto for MediaNav, version 24 dev (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
     sayx(TR("sorgente nel registro", "source in the registry"), raw_source());
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }

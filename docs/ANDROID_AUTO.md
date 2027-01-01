@@ -1,5 +1,7 @@
 # Wired Android Auto on a Renault MediaNav Evolution
 
+> **Development version (24), less stable.** It adds the microphone for the assistant. It has only been tried briefly in one car, no long session yet. For everyday use take the stable version 20, [branch `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto/docs/ANDROID_AUTO.md).
+
 *[Italiano](ANDROID_AUTO.it.md)*
 
 Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: picture, touch and music work over the cable on one car. Some things are still missing.** Read [SAFETY.md](SAFETY.md) first.
@@ -8,7 +10,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 23)
+## Status (1 January 2027, version 24, development)
 
 | Part | State |
 |---|---|
@@ -20,14 +22,15 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Stable connection | Works in the car since version 10: one session of 5 to 10 minutes, 145 MB, 13,321 writes, none of them stuck. Before, sessions ended after 3 KB to 4.5 MB |
 | Touch | Works in the emulator. In the car touches were sent and followed by new pictures |
 | Sound over USB | Heard in the car with version 15, with interruptions. The program chooses the Bluetooth source, lifts the unit's media mute, plays on the first sound device and puts the old source back at the end. Only if MicomManager reports version 9.1.3.0210. Version 16 collects 250 ms of sound before it plays. Announced as spoken directions, sound is heard too (`samples/aa_sound`), and the radio is silent meanwhile |
-| The phone leaves | Seen in the car when started from the button while the unit's own programs run: the phone disconnects after half a second, or after a few seconds of picture and music. Why is not known yet. If it comes back by itself the program takes it up again: at the start since version 22, during a session since version 23. Emulator only so far |
 | Spoken directions | Heard in the car while the phone is the source. Since version 19 the radio stays on until the phone plays music. When the phone speaks, the unit is told so as its own navigation does it: the radio is silent meanwhile and comes back. If somebody chooses another source while the phone plays, the phone is told to pause. Works in the car |
 | Keys on the steering wheel | Since version 20 the factory menu itself changes to Bluetooth: the program sends it the message of the source key, nothing else. The menu then knows the source, so the source key goes back to the radio and next/previous go to the phone over Bluetooth. The phone has to be connected over Bluetooth too. Without it the program changes the source as before and the keys do not work. Works in the car |
 | Installing in the unit | Done in the car: all files written, ten factory programs compared and unchanged |
 | Floating button at power on, without a stick | Works in the car |
 | Rear camera | Works in the car: the button and Android Auto make room for it |
 | A second session without switching the unit off | Works in the car |
-| Microphone | Written in version 21, emulator only so far. When the phone wants to listen, the unit is asked for its assistant mode with the one message that the factory menu sends for Siri. That switches the microphone on without a call (`samples/aa_mic` version 4, heard in the car: 16000 Hz, telephone quality). It is read from sound input 1 and sent to the phone; afterwards the mode is ended. During a call nothing is touched. Input 2 is the sound of the call and is never opened: whoever holds it before a call takes the microphone away from the call |
+| Microphone | Works in the car, tried briefly. When the phone wants to listen, the unit is asked for its assistant mode with the message that the factory menu sends for Siri. That switches the microphone on without a call. It is read from sound input 1 (16000 Hz, telephone quality), sent to the phone, and switched off afterwards, after two minutes at the latest. During a call nothing is touched. Input 2 is the sound of a call and is never opened: whoever holds it before a call takes the microphone away from the call |
+| USB cable | Use a good, short data cable. With one cable the unit switched its USB port off after an error (port status 0501 instead of 0503) after one to fifty seconds, when the unit's own programs were running. With another cable this was not seen in short tests |
+| The connection breaks | The program takes it up again by itself, in about ten seconds: seen in the car |
 
 ## In the unit's memory, with a floating button
 
@@ -48,7 +51,7 @@ While the rear camera is on the screen (window `RVC WND`), Android Auto and the 
 ## Still to do
 
 1. A session of 30 minutes or more without a loss, with a report.
-2. The microphone for the assistant (version 21), to be confirmed in the car.
+2. Long sessions with the microphone version.
 3. Live next to the factory software: volume, calls, switching off.
 4. The real driving state of the car.
 

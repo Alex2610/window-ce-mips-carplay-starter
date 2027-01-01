@@ -1,5 +1,7 @@
 # Android Auto via cavo su Renault MediaNav Evolution
 
+> **Versione di sviluppo (24), meno stabile.** Aggiunge il microfono per l'assistente. È stata provata solo per poco tempo su una sola auto, ancora nessuna sessione lunga. Per l'uso normale prendi la versione stabile 20, [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto/docs/ANDROID_AUTO.it.md).
+
 *[English](ANDROID_AUTO.md)*
 
 Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: immagine, tocco e musica funzionano via cavo su una sola auto. Manca ancora qualcosa.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
@@ -8,7 +10,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 23)
+## Stato (1 gennaio 2027, versione 24, sviluppo)
 
 | Parte | Stato |
 |---|---|
@@ -20,14 +22,15 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Connessione stabile | Funziona in auto dalla versione 10: una sessione di 5-10 minuti, 145 MB, 13.321 scritture, nessuna bloccata. Prima le sessioni finivano dopo 3 KB - 4,5 MB |
 | Tocco | Funziona nell'emulatore. In auto i tocchi sono stati inviati e seguiti da immagini nuove |
 | Suono via USB | Si sente in auto con la versione 15, a scatti. Il programma sceglie la sorgente Bluetooth, toglie il muto dell'audio multimediale, suona sulla prima uscita e alla fine rimette la sorgente di prima. Solo se MicomManager dichiara la versione 9.1.3.0210. La versione 16 raccoglie 250 ms di suono prima di partire. Anche annunciato come indicazione vocale il suono si sente (`samples/aa_sound`), e intanto la radio tace |
-| Il telefono si stacca | Visto in auto avviando dal pulsante, con i programmi dell'autoradio attivi: il telefono si stacca dopo mezzo secondo, oppure dopo qualche secondo di immagini e musica. Il motivo non è ancora noto. Se torna da solo il programma riprende: all'inizio dalla versione 22, a sessione avviata dalla versione 23. Per ora provato solo nell'emulatore |
 | Indicazioni vocali | Si sentono in auto quando la sorgente è il telefono. Dalla versione 19 la radio resta accesa finché il telefono non riproduce musica. Quando il telefono parla, l'autoradio viene avvisata come fa il suo navigatore: la radio tace e poi torna. Se qualcuno sceglie un'altra sorgente mentre il telefono suona, al telefono viene detto di mettersi in pausa. Funziona in auto |
 | Tasti al volante | Dalla versione 20 è il menu di fabbrica a passare al Bluetooth: il programma gli manda il messaggio del tasto sorgente e nient'altro. Così il menu conosce la sorgente: il tasto sorgente torna alla radio e avanti/indietro arrivano al telefono via Bluetooth. Il telefono deve essere collegato anche in Bluetooth. Altrimenti il programma cambia sorgente come prima e i tasti non vanno. Funziona in auto |
 | Installazione nell'unità | Fatta in auto: tutti i file scritti, dieci programmi di fabbrica confrontati e invariati |
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
-| Microfono | Scritto nella versione 21, per ora provato solo nell'emulatore. Quando il telefono vuole ascoltare, all'autoradio si chiede la modalità assistente con l'unico messaggio che il menu di fabbrica manda per Siri. Così il microfono si accende senza chiamata (`samples/aa_mic` versione 4, sentito in auto: 16000 Hz, qualità telefonica). Viene letto dall'ingresso audio 1 e mandato al telefono, poi la modalità viene chiusa. Durante una chiamata non si tocca niente. L'ingresso 2 è l'audio della chiamata e non viene mai aperto: chi lo tiene prima di una chiamata le toglie il microfono |
+| Microfono | Funziona in auto, provato per poco tempo. Quando il telefono vuole ascoltare, all'autoradio si chiede la modalità assistente con il messaggio che il menu di fabbrica manda per Siri. Così il microfono si accende senza una chiamata. Viene letto dall'ingresso audio 1 (16000 Hz, qualità telefonica), mandato al telefono e poi spento, al più tardi dopo due minuti. Durante una chiamata non si tocca niente. L'ingresso 2 è l'audio delle chiamate e non viene mai aperto: chi lo tiene prima di una chiamata le toglie il microfono |
+| Cavo USB | Usa un buon cavo dati, corto. Con un cavo l'autoradio spegneva la porta USB per un errore (stato della porta 0501 invece di 0503) dopo un tempo tra uno e cinquanta secondi, con i programmi dell'autoradio attivi. Con un altro cavo non si è visto in prove brevi |
+| Il collegamento cade | Il programma lo riprende da solo, in circa dieci secondi: visto in auto |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
@@ -48,7 +51,7 @@ Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il
 ## Che cosa manca
 
 1. Una sessione di 30 minuti o più senza cadute, con un rapporto.
-2. Il microfono per l'assistente (versione 21), da confermare in auto.
+2. Sessioni lunghe con la versione con il microfono.
 3. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
 4. Lo stato di guida reale dell'auto.
 

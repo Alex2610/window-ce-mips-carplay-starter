@@ -10,6 +10,8 @@ Scrivi i tuoi programmi per vecchie autoradio e altri dispositivi con **Windows 
 
 ## Questo fork: Android Auto via USB (sperimentale)
 
+**Versione di sviluppo, meno stabile:** questo ramo contiene la versione 24 con il microfono per l'assistente, provata solo per poco tempo. La versione stabile 20 è nel [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
+
 Android Auto via cavo, senza dongle, per una sola unità: Renault MediaNav Evolution, software 9.1.3. In auto mostra il telefono con poco ritardo, ne riproduce la musica via cavo e si può installare con un pulsante fluttuante e un disinstallatore. **È ancora sperimentale**, provato su una sola auto. Il programma parla italiano o inglese. Stato, punti aperti, prove e ciò che abbiamo imparato sullo stack USB: **[docs/ANDROID_AUTO.it.md](docs/ANDROID_AUTO.it.md)**. Solo ad auto parcheggiata.
 
 Di nuovo qui: `aa/` (protocollo, TLS, programma), `samples/aadrv` (driver USB), `samples/aa_usb` (prova del cavo), `samples/aa_run` (il programma), `samples/aa_button` e `samples/aa_boot` (pulsante fluttuante, installazione, disinstallazione, avvio all'accensione), `samples/aa_sound` (prova audio), e in `decoder/` il supporto a CAVLC e ai colori. A differenza del progetto originale, questo fork contiene un driver USB con indirizzi fissi. Controlla che il software sia proprio quella versione e su ogni altra si rifiuta di partire.
