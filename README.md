@@ -78,6 +78,13 @@ The decoder gives the same pictures as ffmpeg, bit for bit. `decoder/test.sh` ch
 
 The original project is by [cluth17](https://github.com/cluth17/window-ce-mips-carplay-starter): please refer to it and support it first. This fork adds Android Auto over USB, in the [`android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto) branch. If that part is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/alex2610).
 
+Other authors whose work this builds on:
+
+- [opencardev](https://github.com/opencardev/aasdk) (aasdk) and [mrmees](https://github.com/mrmees/openauto-prodigy) (openauto-prodigy), for Android Auto
+- [rhysmorgan134](https://github.com/rhysmorgan134/node-CarPlay) (node-CarPlay) and [electric-monk](https://github.com/electric-monk/pycarplay) (pycarplay), for the CarPlay dongle
+
+We have not found a public donation link for cluth17 or these authors. You can still support them with a star or a contribution to their projects. If you know of a link, please open an issue and it will be added here.
+
 ## Credits
 
 - The dongle's protocol was learned from [node-CarPlay](https://github.com/rhysmorgan134/node-CarPlay) and [pycarplay](https://github.com/electric-monk/pycarplay). The code here is new.
