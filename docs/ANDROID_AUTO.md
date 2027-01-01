@@ -8,7 +8,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (31 December 2026, version 20)
+## Status (1 January 2027, version 20, stable)
 
 | Part | State |
 |---|---|
@@ -26,7 +26,8 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Floating button at power on, without a stick | Works in the car |
 | Rear camera | Works in the car: the button and Android Auto make room for it |
 | A second session without switching the unit off | Works in the car |
-| Microphone | **Being tested, not part of this version.** Version 20 opens the channel and stays silent, so the assistant does not hear you. In the car we could already switch the microphone on without a call and record it (`samples/aa_mic`): the unit's own assistant mode, asked for with the message that the factory menu sends for Siri, sound input 1, 16000 Hz, telephone quality. Input 2 is the sound of a call and must not be opened: whoever holds it before a call takes the microphone away from the call. The test versions 21 to 23 send this sound to the phone. With them the phone disconnected from USB when they were started from the button, and why is not known yet. They come here when they are as reliable as version 20 |
+| Microphone | Not in this version: the channel opens and stays silent, so the assistant does not hear you. It works in the [development version 24](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.md), which is less tested |
+| USB cable | Use a good, short data cable. With one cable the unit switched its USB port off after an error (port status 0501 instead of 0503) after one to fifty seconds, when the unit's own programs were running. With another cable this was not seen in short tests |
 
 ## In the unit's memory, with a floating button
 
@@ -47,7 +48,7 @@ While the rear camera is on the screen (window `RVC WND`), Android Auto and the 
 ## Still to do
 
 1. A session of 30 minutes or more without a loss, with a report.
-2. The microphone for the assistant: being tested, see above.
+2. The microphone for the assistant: in the [development version](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.md).
 3. Live next to the factory software: volume, calls, switching off.
 4. The real driving state of the car.
 

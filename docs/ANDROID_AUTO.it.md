@@ -8,7 +8,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (31 dicembre 2026, versione 20)
+## Stato (1 gennaio 2027, versione 20, stabile)
 
 | Parte | Stato |
 |---|---|
@@ -26,7 +26,8 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
-| Microfono | **In prova, non fa parte di questa versione.** La versione 20 apre il canale e resta muta, quindi l'assistente non ti sente. In auto siamo già riusciti ad accendere il microfono senza una chiamata e a registrarlo (`samples/aa_mic`): è la modalità assistente dell'autoradio, chiesta con il messaggio che il menu di fabbrica manda per Siri, ingresso audio 1, 16000 Hz, qualità telefonica. L'ingresso 2 è l'audio delle chiamate e non va aperto: chi lo tiene prima di una chiamata le toglie il microfono. Le versioni di prova dalla 21 alla 23 mandano questo suono al telefono. Con queste versioni, avviate dal pulsante, il telefono si è staccato dall'USB, e il motivo non è ancora noto. Arriveranno qui quando saranno affidabili come la 20 |
+| Microfono | Non c'è in questa versione: il canale si apre e resta muto, quindi l'assistente non ti sente. Funziona nella [versione di sviluppo 24](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.it.md), meno provata |
+| Cavo USB | Usa un buon cavo dati, corto. Con un cavo l'autoradio spegneva la porta USB per un errore (stato della porta 0501 invece di 0503) dopo un tempo tra uno e cinquanta secondi, con i programmi dell'autoradio attivi. Con un altro cavo non si è visto in prove brevi |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
 
@@ -47,7 +48,7 @@ Mentre sullo schermo c'è la retrocamera (finestra `RVC WND`), Android Auto e il
 ## Che cosa manca
 
 1. Una sessione di 30 minuti o più senza cadute, con un rapporto.
-2. Il microfono per l'assistente: in prova, vedi sopra.
+2. Il microfono per l'assistente: nella [versione di sviluppo](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.it.md).
 3. Convivenza con il software di fabbrica: volume, chiamate, spegnimento.
 4. Lo stato di guida reale dell'auto.
 
