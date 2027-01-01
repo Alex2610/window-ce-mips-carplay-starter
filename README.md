@@ -86,6 +86,17 @@ The decoder gives the same pictures as ffmpeg, bit for bit. `decoder/test.sh` ch
 
 **When you ask for help, don't post files from your unit either.** They belong to the maker, and the logs of a navigation unit can contain where you live and drive.
 
+## ☕ Support the project
+
+The original project is by [cluth17](https://github.com/cluth17/window-ce-mips-carplay-starter): please refer to it and support it first. This fork adds Android Auto over USB. If that part is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/alex2610).
+
+Other authors whose work this builds on:
+
+- [opencardev](https://github.com/opencardev/aasdk) (aasdk) and [mrmees](https://github.com/mrmees/openauto-prodigy) (openauto-prodigy), for Android Auto
+- [rhysmorgan134](https://github.com/rhysmorgan134/node-CarPlay) (node-CarPlay) and [electric-monk](https://github.com/electric-monk/pycarplay) (pycarplay), for the CarPlay dongle
+
+We have not found a public donation link for cluth17 or these authors. You can still support them with a star or a contribution to their projects. If you know of a link, please open an issue and it will be added here.
+
 ## Credits
 
 - Android Auto messages were learned from the open projects [aasdk](https://github.com/opencardev/aasdk) and [openauto-prodigy](https://github.com/mrmees/openauto-prodigy). The code here is new.

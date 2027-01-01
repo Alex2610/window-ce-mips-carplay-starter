@@ -90,6 +90,17 @@ Il decoder dà le stesse immagini di ffmpeg, bit per bit. `decoder/test.sh` lo c
 
 **Quando chiedi aiuto, non pubblicare nemmeno i file della tua unità.** Appartengono al costruttore, e i registri di un navigatore possono contenere dove vivi e dove vai.
 
+## ☕ Sostieni il progetto
+
+Il progetto originale è di [cluth17](https://github.com/cluth17/window-ce-mips-carplay-starter): fai riferimento prima di tutto al suo e sostienilo. Questo fork aggiunge Android Auto via USB. Se questa parte ti è utile, puoi [offrirmi un caffè su Ko-fi](https://ko-fi.com/alex2610).
+
+Altri autori sul cui lavoro si basa:
+
+- [opencardev](https://github.com/opencardev/aasdk) (aasdk) e [mrmees](https://github.com/mrmees/openauto-prodigy) (openauto-prodigy), per Android Auto
+- [rhysmorgan134](https://github.com/rhysmorgan134/node-CarPlay) (node-CarPlay) e [electric-monk](https://github.com/electric-monk/pycarplay) (pycarplay), per il dongle CarPlay
+
+Non abbiamo trovato un link pubblico per donazioni a cluth17 o a questi autori. Puoi comunque sostenerli con una stella o un contributo ai loro progetti. Se conosci un link, apri una segnalazione e lo aggiungeremo qui.
+
 ## Riconoscimenti
 
 - Il progetto originale è [cluth17/window-ce-mips-carplay-starter](https://github.com/cluth17/window-ce-mips-carplay-starter).
