@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aa_sound: through which way does sound of ours reach the speakers? No phone, no cable. Four tests, and test n plays n beeps, twice.
  * 1 and 2: source Bluetooth, media not muted, first and second sound device. 3 and 4: the source of before, announced as spoken directions, second and first device.
  * At the end, or after a tap on the screen, everything is put back. The program ends by itself after about 30 seconds. */

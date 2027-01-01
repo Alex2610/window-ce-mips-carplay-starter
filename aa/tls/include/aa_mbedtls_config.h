@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* Settings of the TLS library for Android Auto: TLS 1.2, client side only, certificate of our own (RSA or EC), nothing from an operating system. */
 #ifndef AA_MBEDTLS_CONFIG_H
 #define AA_MBEDTLS_CONFIG_H

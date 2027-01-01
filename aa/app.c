@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* app.c: the program for the MediaNav around aap.c (protocol), aadrv.dll (USB) and the H.264 decoder. samples/aa_usb and samples/aa_run include it.
  *
  * There is only one USB port, so it first copies itself and its files to \Temp (memory, gone after switching off) and goes on from there.

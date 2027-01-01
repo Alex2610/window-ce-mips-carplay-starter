@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aa_mic: can a program of ours hear the car's microphone without a call? Versions 1 to 3: there are two sound inputs. Input 1 is the microphone, but only during a call; otherwise it
  * delivers zeros. Input 2 is the sound of the call: whoever holds it before a call takes the microphone away from the call, so nothing here ever opens it.
  * Version 4 switches the microphone on as the unit's menu does for the assistant of a phone (message 205, see source.h) and off again: silence, voice, silence. No phone needed.

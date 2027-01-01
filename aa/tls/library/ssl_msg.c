@@ -1,3 +1,5 @@
+/* CHANGED FILE: this is not the original of Mbed TLS 2.28. Changed in December 2026 by Alex2610 for Android Auto for MediaNav: records that arrive damaged over USB are searched for the error and repaired, see aa_repair.h.
+ * Used and passed on here under the Apache License 2.0, the changes too (see aa/tls/LICENSE) */
 /*
  *  Generic SSL/TLS messaging layer functions
  *  (record layer + retransmission state machine)

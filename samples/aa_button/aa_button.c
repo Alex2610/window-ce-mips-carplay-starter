@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aa_button: a small button that floats above everything and starts Android Auto (aa_run.exe in the same folder). Drag it where you like, hold it for 3 seconds to close it.
  * Started from a stick it offers to copy Android Auto into the unit's own memory (\Storage Card4\AndroidAuto), to update what is there, or to remove it.
  * It writes only in that folder. One exception, after a question of its own: \Storage Card\iTaskMgr.exe (samples/aa_boot), which shows the button when the unit is switched on. If a

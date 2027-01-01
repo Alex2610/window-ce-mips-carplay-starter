@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aa_tls.h: TLS 1.2 over blocks of bytes in memory, the way Android Auto wants it. The library behind it is Mbed TLS (aa/tls, Apache License 2.0) */
 #ifndef AA_TLS_H
 #define AA_TLS_H
