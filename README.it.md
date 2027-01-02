@@ -10,7 +10,7 @@ Scrivi i tuoi programmi per vecchie autoradio e altri dispositivi con **Windows 
 
 ## Questo fork: Android Auto via USB (sperimentale)
 
-> **Consigliato: [MN2-auto](https://github.com/Alex2610/mn2-auto).** È il successore di questo progetto: lo stesso Android Auto e in più CarPlay via cavo, con un solo installatore e un solo pulsante che riconosce il telefono. Funziona senza debug USB (confermato in auto) e può sostituire l'Android Auto installato da qui. Le novità arrivano lì. È ancora una versione di prova, provata su una sola auto: guarda la sua tabella per sapere che cosa è stato provato. Riavvia l'autoradio quando passi dall'uno all'altro.
+> **Non più sviluppato. Usa [MN2-auto](https://github.com/Alex2610/mn2-auto).** È la continuazione di questo progetto: lo stesso Android Auto e in più CarPlay via cavo, con un solo installatore e un solo pulsante che riconosce il telefono. Funziona senza debug USB (confermato in auto) e può sostituire l'Android Auto installato da qui. È ancora una versione di prova, provata su una sola auto: guarda la sua tabella. Quello che c'è qui resta com'è, come riferimento. Riavvia l'autoradio quando passi dall'uno all'altro.
 
 **Versione di sviluppo, meno stabile:** questo ramo contiene la versione 25 con il microfono per l'assistente e senza bisogno del debug USB, provata solo per poco tempo. La versione stabile 20 è nel [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
 
