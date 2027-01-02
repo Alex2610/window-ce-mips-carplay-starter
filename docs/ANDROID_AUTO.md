@@ -1,5 +1,7 @@
 # Wired Android Auto on a Renault MediaNav Evolution
 
+> **Recommended: [MN2-auto](https://github.com/Alex2610/mn2-auto).** It is the successor of this project: the same Android Auto and CarPlay over the cable, with one installer and one button that recognises the phone. It works without USB debugging (confirmed in the car) and can replace the Android Auto installed from here. New work goes there. It is still a test version, tried in one car: see its table for what has been tried. Restart the unit when you change from one to the other.
+
 *[Italiano](ANDROID_AUTO.it.md)*
 
 Android Auto over the USB cable, without a dongle, as a program that is started from a USB stick. **Experimental: picture, touch and music work over the cable on one car. Some things are still missing.** Read [SAFETY.md](SAFETY.md) first.
@@ -26,7 +28,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | Floating button at power on, without a stick | Works in the car |
 | Rear camera | Works in the car: the button and Android Auto make room for it |
 | A second session without switching the unit off | Works in the car |
-| Microphone | Not in this version: the channel opens and stays silent, so the assistant does not hear you. It works in the [development version 24](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.md), which is less tested |
+| Microphone | Not in this version: the channel opens and stays silent, so the assistant does not hear you. It works in the [development version 25](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.md), which is less tested |
 | USB cable | Use a good, short data cable. With one cable the unit switched its USB port off after an error (port status 0501 instead of 0503) after one to fifty seconds, when the unit's own programs were running. With another cable this was not seen in short tests |
 
 ## In the unit's memory, with a floating button
@@ -80,7 +82,7 @@ Rules: car parked, engine running (outdoors) or a battery charger, **switch the 
 
 1. Put the program, `aadrv.dll` and, for `aa_run`, the two PEM files in one folder on the stick, and start the program from there. It copies itself to `\Temp`.
 2. Remove the stick when it says so. **Wait** until it asks for the phone.
-3. Connect the phone, unlocked and with USB debugging on.
+3. Connect the phone, unlocked and with USB debugging on. This version needs it; [MN2-auto](https://github.com/Alex2610/mn2-auto) and the [development version](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev) do not.
 4. To leave, hold the top left corner for 3 seconds.
 5. Unplug the phone when asked. After `END`, put the stick back **before you switch off** and wait for `Report copied to the stick`.
 

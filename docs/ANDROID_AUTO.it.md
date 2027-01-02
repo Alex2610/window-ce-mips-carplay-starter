@@ -1,5 +1,7 @@
 # Android Auto via cavo su Renault MediaNav Evolution
 
+> **Consigliato: [MN2-auto](https://github.com/Alex2610/mn2-auto).** È il successore di questo progetto: lo stesso Android Auto e in più CarPlay via cavo, con un solo installatore e un solo pulsante che riconosce il telefono. Funziona senza debug USB (confermato in auto) e può sostituire l'Android Auto installato da qui. Le novità arrivano lì. È ancora una versione di prova, provata su una sola auto: guarda la sua tabella per sapere che cosa è stato provato. Riavvia l'autoradio quando passi dall'uno all'altro.
+
 *[English](ANDROID_AUTO.md)*
 
 Android Auto sul cavo USB, senza dongle, come programma avviato da una chiavetta. **Sperimentale: immagine, tocco e musica funzionano via cavo su una sola auto. Manca ancora qualcosa.** Leggi prima [SAFETY.md](SAFETY.md) (in inglese).
@@ -26,7 +28,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Pulsante fluttuante all'accensione, senza chiavetta | Funziona in auto |
 | Retrocamera | Funziona in auto: il pulsante e Android Auto le lasciano il posto |
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
-| Microfono | Non c'è in questa versione: il canale si apre e resta muto, quindi l'assistente non ti sente. Funziona nella [versione di sviluppo 24](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.it.md), meno provata |
+| Microfono | Non c'è in questa versione: il canale si apre e resta muto, quindi l'assistente non ti sente. Funziona nella [versione di sviluppo 25](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev/docs/ANDROID_AUTO.it.md), meno provata |
 | Cavo USB | Usa un buon cavo dati, corto. Con un cavo l'autoradio spegneva la porta USB per un errore (stato della porta 0501 invece di 0503) dopo un tempo tra uno e cinquanta secondi, con i programmi dell'autoradio attivi. Con un altro cavo non si è visto in prove brevi |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
@@ -80,7 +82,7 @@ Regole: auto parcheggiata, motore acceso (all'aperto) o caricabatterie, **spegne
 
 1. Metti in una cartella della chiavetta il programma, `aadrv.dll` e, per `aa_run`, i due file PEM, poi avvialo da lì. Si copia da solo in `\Temp`.
 2. Togli la chiavetta quando lo dice. **Aspetta** che chieda il telefono.
-3. Collega il telefono, sbloccato e con il debug USB attivo.
+3. Collega il telefono, sbloccato e con il debug USB attivo. A questa versione serve; a [MN2-auto](https://github.com/Alex2610/mn2-auto) e alla [versione di sviluppo](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto-dev) no.
 4. Per uscire tieni premuto 3 secondi l'angolo in alto a sinistra.
 5. Scollega il telefono quando lo chiede. Dopo `FINE` reinserisci la chiavetta **prima di spegnere** e aspetta `Rapporto copiato sulla chiavetta`.
 
