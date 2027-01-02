@@ -2,15 +2,15 @@
  * Copyright (c) 2026-2027 Alex2610. Part of Android Auto for MediaNav, see LICENSES.md. No warranty */
 /* aadrv: USB driver for Android Auto on a MediaNav Evolution (software 9.1.3) with the Jungo USBware stack. Stream driver AAD1: and class driver "aad".
  *
- * It claims two things: the ADB interface of a phone in its normal mode, only to be able to send the three AOA requests that turn it into an
- * accessory, and then the accessory's own interface with one bulk pipe in each direction. Phones without USB debugging have no ADB interface and
- * are not claimed. Everything else is left to the unit's own drivers.
+ * It claims two things: one interface of a phone in its normal mode (MTP or ADB, see aa/aa_kind.h), only to be able to send the three AOA requests that turn it into an
+ * accessory, and then the accessory's own interface with one bulk pipe in each direction. USB debugging is not needed. Everything else is left to the unit's own drivers.
  *
  * THE ADDRESSES BELOW BELONG TO ONE SOFTWARE VERSION. AAD_CHECK compares things that are known about it, and nothing is touched before that was good.
  * USBware's code is never written to and no hardware register is touched. Of its data only kick() writes: one flag (as USBware does itself) and the queue head of a transfer
  * that the controller has lost, both in ordinary memory. Where they come from: docs/ANDROID_AUTO.md */
 #include "wince.h"
 #include "aadrv.h"
+#include "../../aa/aa_kind.h"
 #ifndef USBW_MOVE
 #define USBW_MOVE 0                                     /* only for the test on a computer */
 #endif
@@ -56,7 +56,7 @@ static struct { volatile u32 dev; u32 devobj, pipe_in, pipe_out; volatile i32 bu
 static AadKick kicked; static u32 kick_req[2];
 static AadState st;
 static u32 checked, probes, handle, hub, port;
-static AadProbe seen[24];
+static AadProbe seen[AAD_SEEN];
 
 /* ---------------------------------------------------------------- is it the USBware that we know? */
 /* the first eight instructions of every function that is called here, from USBware.dll of software 9.1.3 */
@@ -103,18 +103,16 @@ static int look(u32 dev, Ifc *f) {
     f->ids = (u32)R16(f->devobj + 0x48) << 16 | R16(f->devobj + 0x4a);
     return 1;
 }
-static u32 kind(const Ifc *f) {
-    u32 cls = (u32)R8(f->desc + 5) << 16 | (u32)R8(f->desc + 6) << 8 | R8(f->desc + 7), pid = f->ids & 0xffff;
-    if (R8(f->desc + 4) != 2) return AAD_NOTHING;
-    if (f->ids >> 16 == 0x18d1 && pid >= 0x2d00 && pid <= 0x2d05) return cls == 0xffff00 && pid != 0x2d02 && pid != 0x2d03 ? AAD_ACCESSORY : AAD_NOTHING;
-    return cls == 0xff4201 ? AAD_PHONE : AAD_NOTHING;
-}
+static u32 class_of(const Ifc *f) { return (u32)R8(f->desc + 5) << 16 | (u32)R8(f->desc + 6) << 8 | R8(f->desc + 7); }
+static u32 kind(const Ifc *f) { return aa_kind(f->ids, class_of(f), R8(f->desc + 4)); }
+/* Also notes what was not for us, for the report: a phone that offers neither MTP nor ADB can be recognised by that */
 static u32 on_probe(u32 dev) {
-    Ifc f; u32 k; AadProbe *p;
-    if (!look(dev, &f)) return 0;
-    k = kind(&f); p = seen + probes++ % 24;
-    p->ids = f.ids; p->ifnum = f.ifnum; p->cls = (u32)R8(f.desc + 5) << 16 | (u32)R8(f.desc + 6) << 8 | R8(f.desc + 7); p->eps = R8(f.desc + 4); p->score = k ? 100 : 0;
-    return k && !S.dev ? 100 : 0;
+    Ifc f; u32 k = 0, info = R32(dev + 0x24), d; AadProbe *p;
+    if (!info || !KERNEL(info)) return 0;
+    d = R32(info + 0x18); if (!d || !KERNEL(d)) return 0;
+    p = seen + probes % AAD_SEEN; p->ids = (u32)R16(d + 0x48) << 16 | R16(d + 0x4a); p->ifnum = R32(info + 8); p->cls = p->eps = p->score = 0;
+    if (look(dev, &f)) { k = kind(&f) && !S.dev; p->cls = class_of(&f); p->eps = R8(f.desc + 4); p->score = k ? 100 : 0; }
+    probes++; return k ? 100 : 0;
 }
 /* endpoint descriptor i: ifobj + 0x14 points to a table with 8 bytes for each, the first four are the address (0xC09C367C does the same) */
 static u32 endpoint(u32 ifobj, u32 i) {

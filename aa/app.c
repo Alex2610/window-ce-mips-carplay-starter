@@ -556,7 +556,7 @@ static DWORD work(void *arg) {
     while (!quit) {
         if (!state(&s)) { say(TR("il driver non risponde", "the driver does not answer")); break; }
         if (s.change != seen) { seen = s.change; since = now(); }
-        if (s.kind != last) { last = s.kind; sayn(s.kind == AAD_ACCESSORY ? TR("telefono in modo accessorio", "phone in accessory mode") : s.kind == AAD_PHONE ? TR("telefono visto (ADB)", "phone seen (ADB)") : TR("nessun telefono", "no phone"), s.attaches); if (s.kind) { sayx(TR("identificativo", "identifier"), s.ids); } if (s.kind == AAD_ACCESSORY) { sayx("endpoint IN", s.ep_in); sayx("endpoint OUT", s.ep_out); } }
+        if (s.kind != last) { last = s.kind; sayn(s.kind == AAD_ACCESSORY ? TR("telefono in modo accessorio", "phone in accessory mode") : s.kind == AAD_PHONE ? TR("telefono visto", "phone seen") : TR("nessun telefono", "no phone"), s.attaches); if (s.kind) { sayx(TR("identificativo", "identifier"), s.ids); } if (s.kind == AAD_ACCESSORY) { sayx("endpoint IN", s.ep_in); sayx("endpoint OUT", s.ep_out); } }
         if (home && !asked && !s.kind && !hint && now() - since > 15000) { hint = 1; tell(TR(L"Collega il telefono. Se lo e' gia', scollega e ricollega", L"Connect the phone. If it is, unplug it and connect again")); }
         if (s.kind == AAD_ACCESSORY && now() - since > 500) { if (session() != -1) break; last = 99; since = now(); continue; }
         if (s.kind == AAD_PHONE && !asked && now() - since > 4000) {                             /* it settles first: a Samsung comes and goes when its mode changes */
@@ -646,7 +646,7 @@ int entry(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show_) {
     for (i = 0; cmd && cmd[i] && i < MAX_PATH - 20; i++) from[i] = cmd[i];
     from[i] = 0; home = starts(from, HOME); t_begin = now();
     InitializeCriticalSection(&cs_send); InitializeCriticalSection(&cs_log); InitializeCriticalSection(&cs_q); ev = CreateEventW(NULL, FALSE, FALSE, NULL); ev_pic = CreateEventW(NULL, FALSE, FALSE, NULL);
-    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 24 dev (", "Android Auto for MediaNav, version 24 dev (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
+    rpt_open("aa", me, L"aa_report.txt"); say(TR("Android Auto per MediaNav, versione 25 dev (", "Android Auto for MediaNav, version 25 dev (") __DATE__ ")"); if (again) sayn(TR("ripresa, volta", "taken up again, time"), again);
     sayx(TR("sorgente nel registro", "source in the registry"), raw_source());
     mem = VirtualAlloc(NULL, h264_need(PW, PH) + 64, MEM_COMMIT, PAGE_READWRITE);
     if (!mem) { say(TR("memoria finita", "out of memory")); rpt_close(); TerminateProcess(CE_CURPROC, 2); }

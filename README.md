@@ -10,7 +10,9 @@ This is what was left over, in a good way, from getting CarPlay onto the factory
 
 ## This fork: Android Auto over USB (experimental)
 
-**Development version, less stable:** this branch holds version 24 with the microphone for the assistant, tried only briefly. The stable version 20 is on [branch `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
+> **Recommended: [MN2-auto](https://github.com/Alex2610/mn2-auto).** It is the successor of this project: the same Android Auto and CarPlay over the cable, with one installer and one button that recognises the phone. It works without USB debugging (confirmed in the car) and can replace the Android Auto installed from here. New work goes there. It is still a test version, tried in one car: see its table for what has been tried. Restart the unit when you change from one to the other.
+
+**Development version, less stable:** this branch holds version 25 with the microphone for the assistant and without the need for USB debugging, tried only briefly. The stable version 20 is on [branch `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
 
 Wired Android Auto without a dongle for one unit: Renault MediaNav Evolution, software 9.1.3. In the car it shows the phone with little delay, plays its music over the cable, and can be installed with a floating button and an uninstaller. **It is still experimental**, tested on one car. The program speaks English or Italian. Status, open points, tests and what we learned about the USB stack: **[docs/ANDROID_AUTO.md](docs/ANDROID_AUTO.md)**. Only in a parked car.
 

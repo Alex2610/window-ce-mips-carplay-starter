@@ -4,7 +4,7 @@
 #ifndef AADRV_H
 #define AADRV_H
 #define AAD_VERSION  0x00222000     /* -> version */
-#define AAD_THIS     0x00050000     /* the version that belongs to this program */
+#define AAD_THIS     0x00060000     /* the version that belongs to this program */
 #define AAD_CHECK    0x00222004     /* -> AadCheck. Is this the USBware that we know? Changes nothing */
 #define AAD_REGISTER 0x00222008     /* -> rc. Only works after a good AAD_CHECK */
 #define AAD_STATE    0x0022200C     /* -> AadState */
@@ -22,7 +22,7 @@
 #define AAD_BUSY 0xFFFF0011u        /* a transfer in this direction is running, */
 #define AAD_NOREQ 0xFFFF0012u       /* no request object, */
 #define AAD_REFUSED 0xFFFF0013u     /* not allowed */
-enum { AAD_NOTHING, AAD_PHONE, AAD_ACCESSORY };                   /* AAD_PHONE: still in its normal mode, claimed through its ADB interface */
+enum { AAD_NOTHING, AAD_PHONE, AAD_ACCESSORY };                   /* AAD_PHONE: still in its normal mode, claimed through its MTP or ADB interface */
 typedef struct { unsigned ok, ops[3], bad, found; } AadCheck;     /* bad: address of the first instruction that differs, found: what is there */
 typedef struct { unsigned kind, change, attaches, detaches, ep_in, ep_out, rc_in, rc_out, ids, busy, registered; } AadState;       /* change: counts every attach and detach */
 /* port: status (low half) and changes (high half) as USBware last saw them, live: the same asked now. pflags: 1 child asleep, 2 port suspended.
@@ -34,5 +34,6 @@ typedef struct { unsigned known, number, port, live, live_rc, pflags, hub, bus, 
 /* linked: transfers that USBware had handed over and the controller had lost, handed over again. queue: what the controller's queue said the last time that a write stood still for
  * three calls: transfer it works on, next one, its token (bit 7: it is trying, so the phone refuses; bit 6: stopped), address of the transfer that should run */
 typedef struct { unsigned state[2], token[2], saved[2], linked[2], stood, queue[4]; } AadKick;
-typedef struct { unsigned ids, ifnum, cls, eps, score; } AadProbe;
+#define AAD_SEEN 24
+typedef struct { unsigned ids, ifnum, cls, eps, score; } AadProbe;                /* ifnum -1: asked about the whole device, then cls and eps are 0 */
 #endif

@@ -10,7 +10,9 @@ Scrivi i tuoi programmi per vecchie autoradio e altri dispositivi con **Windows 
 
 ## Questo fork: Android Auto via USB (sperimentale)
 
-**Versione di sviluppo, meno stabile:** questo ramo contiene la versione 24 con il microfono per l'assistente, provata solo per poco tempo. La versione stabile 20 è nel [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
+> **Consigliato: [MN2-auto](https://github.com/Alex2610/mn2-auto).** È il successore di questo progetto: lo stesso Android Auto e in più CarPlay via cavo, con un solo installatore e un solo pulsante che riconosce il telefono. Funziona senza debug USB (confermato in auto) e può sostituire l'Android Auto installato da qui. Le novità arrivano lì. È ancora una versione di prova, provata su una sola auto: guarda la sua tabella per sapere che cosa è stato provato. Riavvia l'autoradio quando passi dall'uno all'altro.
+
+**Versione di sviluppo, meno stabile:** questo ramo contiene la versione 25 con il microfono per l'assistente e senza bisogno del debug USB, provata solo per poco tempo. La versione stabile 20 è nel [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
 
 Android Auto via cavo, senza dongle, per una sola unità: Renault MediaNav Evolution, software 9.1.3. In auto mostra il telefono con poco ritardo, ne riproduce la musica via cavo e si può installare con un pulsante fluttuante e un disinstallatore. **È ancora sperimentale**, provato su una sola auto. Il programma parla italiano o inglese. Stato, punti aperti, prove e ciò che abbiamo imparato sullo stack USB: **[docs/ANDROID_AUTO.it.md](docs/ANDROID_AUTO.it.md)**. Solo ad auto parcheggiata.
 

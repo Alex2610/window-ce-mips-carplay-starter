@@ -1,6 +1,8 @@
 # Wired Android Auto on a Renault MediaNav Evolution
 
-> **Development version (24), less stable.** It adds the microphone for the assistant. It has only been tried briefly in one car, no long session yet. For everyday use take the stable version 20, [branch `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto/docs/ANDROID_AUTO.md).
+> **Recommended: [MN2-auto](https://github.com/Alex2610/mn2-auto).** It is the successor of this project: the same Android Auto and CarPlay over the cable, with one installer and one button that recognises the phone. It works without USB debugging (confirmed in the car) and can replace the Android Auto installed from here. New work goes there. It is still a test version, tried in one car: see its table for what has been tried. Restart the unit when you change from one to the other.
+
+> **Development version (25), less stable.** It adds the microphone for the assistant and does not need USB debugging. It has only been tried briefly in one car, no long session yet. For everyday use take the stable version 20, [branch `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto/docs/ANDROID_AUTO.md).
 
 *[Italiano](ANDROID_AUTO.it.md)*
 
@@ -10,7 +12,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 
 > **Only in a parked car.** The program always tells the phone "the car is parked", so Android Auto does not apply its limits for driving.
 
-## Status (1 January 2027, version 24, development)
+## Status (2 January 2027, version 25, development)
 
 | Part | State |
 |---|---|
@@ -30,6 +32,7 @@ Tested on one car only: Renault Clio IV, MediaNav Evolution, software **9.1.3** 
 | A second session without switching the unit off | Works in the car |
 | Microphone | Works in the car, tried briefly. When the phone wants to listen, the unit is asked for its assistant mode with the message that the factory menu sends for Siri. That switches the microphone on without a call. It is read from sound input 1 (16000 Hz, telephone quality), sent to the phone, and switched off afterwards, after two minutes at the latest. During a call nothing is touched. Input 2 is the sound of a call and is never opened: whoever holds it before a call takes the microphone away from the call |
 | USB cable | Use a good, short data cable. With one cable the unit switched its USB port off after an error (port status 0501 instead of 0503) after one to fifty seconds, when the unit's own programs were running. With another cable this was not seen in short tests |
+| Without USB debugging | The driver recognises the phone by its file transfer interface (MTP), too, and never takes an iPhone. Taken from MN2-auto, where it works in the car with a Samsung Galaxy S25. This program with it: emulator only so far |
 | The connection breaks | The program takes it up again by itself, in about ten seconds: seen in the car |
 
 ## In the unit's memory, with a floating button
@@ -83,7 +86,7 @@ Rules: car parked, engine running (outdoors) or a battery charger, **switch the 
 
 1. Put the program, `aadrv.dll` and, for `aa_run`, the two PEM files in one folder on the stick, and start the program from there. It copies itself to `\Temp`.
 2. Remove the stick when it says so. **Wait** until it asks for the phone.
-3. Connect the phone, unlocked and with USB debugging on.
+3. Connect the phone, unlocked. USB debugging is not needed. If nothing opens, choose "File transfer" in the USB notification of the phone, unplug it and plug it in again.
 4. To leave, hold the top left corner for 3 seconds.
 5. Unplug the phone when asked. After `END`, put the stick back **before you switch off** and wait for `Report copied to the stick`.
 

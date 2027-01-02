@@ -1,6 +1,8 @@
 # Android Auto via cavo su Renault MediaNav Evolution
 
-> **Versione di sviluppo (24), meno stabile.** Aggiunge il microfono per l'assistente. È stata provata solo per poco tempo su una sola auto, ancora nessuna sessione lunga. Per l'uso normale prendi la versione stabile 20, [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto/docs/ANDROID_AUTO.it.md).
+> **Consigliato: [MN2-auto](https://github.com/Alex2610/mn2-auto).** È il successore di questo progetto: lo stesso Android Auto e in più CarPlay via cavo, con un solo installatore e un solo pulsante che riconosce il telefono. Funziona senza debug USB (confermato in auto) e può sostituire l'Android Auto installato da qui. Le novità arrivano lì. È ancora una versione di prova, provata su una sola auto: guarda la sua tabella per sapere che cosa è stato provato. Riavvia l'autoradio quando passi dall'uno all'altro.
+
+> **Versione di sviluppo (25), meno stabile.** Aggiunge il microfono per l'assistente e non ha bisogno del debug USB. È stata provata solo per poco tempo su una sola auto, ancora nessuna sessione lunga. Per l'uso normale prendi la versione stabile 20, [ramo `android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto/docs/ANDROID_AUTO.it.md).
 
 *[English](ANDROID_AUTO.md)*
 
@@ -10,7 +12,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 
 > **Solo ad auto parcheggiata.** Il programma dichiara sempre al telefono "auto ferma", quindi Android Auto non applica i suoi limiti alla guida.
 
-## Stato (1 gennaio 2027, versione 24, sviluppo)
+## Stato (2 gennaio 2027, versione 25, sviluppo)
 
 | Parte | Stato |
 |---|---|
@@ -30,6 +32,7 @@ Provato su una sola auto: Renault Clio IV, MediaNav Evolution, software **9.1.3*
 | Una seconda sessione senza spegnere l'unità | Funziona in auto |
 | Microfono | Funziona in auto, provato per poco tempo. Quando il telefono vuole ascoltare, all'autoradio si chiede la modalità assistente con il messaggio che il menu di fabbrica manda per Siri. Così il microfono si accende senza una chiamata. Viene letto dall'ingresso audio 1 (16000 Hz, qualità telefonica), mandato al telefono e poi spento, al più tardi dopo due minuti. Durante una chiamata non si tocca niente. L'ingresso 2 è l'audio delle chiamate e non viene mai aperto: chi lo tiene prima di una chiamata le toglie il microfono |
 | Cavo USB | Usa un buon cavo dati, corto. Con un cavo l'autoradio spegneva la porta USB per un errore (stato della porta 0501 invece di 0503) dopo un tempo tra uno e cinquanta secondi, con i programmi dell'autoradio attivi. Con un altro cavo non si è visto in prove brevi |
+| Senza debug USB | Il driver riconosce il telefono anche dall'interfaccia per il trasferimento file (MTP) e non prende mai un iPhone. Viene da MN2-auto, dove funziona in auto con un Samsung Galaxy S25. Questo programma con quel driver: per ora solo nell'emulatore |
 | Il collegamento cade | Il programma lo riprende da solo, in circa dieci secondi: visto in auto |
 
 ## Nella memoria dell'autoradio, con un pulsante fluttuante
@@ -83,7 +86,7 @@ Regole: auto parcheggiata, motore acceso (all'aperto) o caricabatterie, **spegne
 
 1. Metti in una cartella della chiavetta il programma, `aadrv.dll` e, per `aa_run`, i due file PEM, poi avvialo da lì. Si copia da solo in `\Temp`.
 2. Togli la chiavetta quando lo dice. **Aspetta** che chieda il telefono.
-3. Collega il telefono, sbloccato e con il debug USB attivo.
+3. Collega il telefono, sbloccato. Il debug USB non serve. Se non si apre niente, scegli "Trasferimento file" nella notifica USB del telefono, scollegalo e ricollegalo.
 4. Per uscire tieni premuto 3 secondi l'angolo in alto a sinistra.
 5. Scollega il telefono quando lo chiede. Dopo `FINE` reinserisci la chiavetta **prima di spegnere** e aspetta `Rapporto copiato sulla chiavetta`.
 
