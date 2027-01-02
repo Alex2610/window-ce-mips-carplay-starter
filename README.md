@@ -1,5 +1,9 @@
 # Windows CE on MIPS: a starting point
 
+> **Looking for Android Auto or CarPlay on a Renault MediaNav Evolution (software 9.1.3)?** Recommended: **[MN2-auto](https://github.com/Alex2610/mn2-auto)**, both over the cable with one installer, without USB debugging. Still a test version, tried in one car. Android Auto alone is on the branch [`android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
+>
+> **Cerchi Android Auto o CarPlay per Renault MediaNav Evolution (software 9.1.3)?** Consigliato: **[MN2-auto](https://github.com/Alex2610/mn2-auto)**, entrambi via cavo con un solo installatore, senza debug USB. È ancora una versione di prova, provata su una sola auto. Android Auto da solo è nel ramo [`android-auto`](https://github.com/Alex2610/window-ce-mips-carplay-starter/tree/android-auto).
+
 Write your own programs for old car head units and other devices that run **Windows CE 6 on a 32-bit MIPS processor**, from a normal Mac or Linux computer. No Microsoft SDK, no virtual machine.
 
 This is what was left over, in a good way, from getting CarPlay onto the factory head unit of a 2015 Hyundai Santa Fe Sport. **It is not a ready-made CarPlay app and it installs nothing.** It is the part that isn't tied to that one car.
