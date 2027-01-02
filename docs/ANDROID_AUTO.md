@@ -1,6 +1,6 @@
 # Wired Android Auto on a Renault MediaNav Evolution
 
-> **Recommended: [MN2-auto](https://github.com/Alex2610/mn2-auto).** It is the successor of this project: the same Android Auto and CarPlay over the cable, with one installer and one button that recognises the phone. It works without USB debugging (confirmed in the car) and can replace the Android Auto installed from here. New work goes there. It is still a test version, tried in one car: see its table for what has been tried. Restart the unit when you change from one to the other.
+> **No longer developed. Use [MN2-auto](https://github.com/Alex2610/mn2-auto) instead.** It continues this project: the same Android Auto and CarPlay over the cable, with one installer and one button that recognises the phone. It works without USB debugging (confirmed in the car) and can replace the Android Auto installed from here. It is still a test version, tried in one car: see its table. What is here stays as it is, for reference. Restart the unit when you change from one to the other.
 
 *[Italiano](ANDROID_AUTO.it.md)*
 
